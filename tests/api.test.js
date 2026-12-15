@@ -25,3 +25,31 @@ test('注册、哈希密码、会话、账户隔离、版本冲突、云端快�
  r=await request(env,'/api/state',{method:'PUT',headers:{cookie:a.cookie},body:JSON.stringify({owner:a.user.id,revision:2,data:state('')})});assert.equal(r.status,400);r=await request(env,'/api/state',{method:'PUT',headers:{cookie:a.cookie},body:JSON.stringify({owner:b.user.id,revision:2,data:state('错误账户')})});assert.equal(r.status,403);
  }finally{sql.close()}});
 test('附件按账户隔离，支持上传下载删除',async()=>{const {sql,env}=await fixture();try{const a=await register(env,'files@example.test'),b=await register(env,'outsider@example.test');await request(env,'/api/state',{method:'PUT',headers:{cookie:a.cookie},body:JSON.stringify({owner:a.user.id,revision:0,data:state('附件任务')})});let r=await request(env,'/api/attachments?task=a',{method:'POST',headers:{cookie:a.cookie,'content-type':'text/plain','x-file-name':encodeURIComponent('备注.txt'),'x-workspace-owner':a.user.id},body:'hello'});assert.equal(r.status,201,await r.clone().text());const id=(await r.json()).id;r=await request(env,'/api/attachments/'+id,{headers:{cookie:b.cookie}});assert.equal(r.status,404);r=await request(env,'/api/attachments/'+id,{headers:{cookie:a.cookie}});assert.equal(await r.text(),'hello');assert.ok(r.headers.get('content-disposition').startsWith('attachment;'));await request(env,'/api/attachments/'+id,{method:'DELETE',headers:{cookie:a.cookie}});r=await request(env,'/api/attachments/'+id,{headers:{cookie:a.cookie}});assert.equal(r.status,404);}finally{sql.close()}});
+
+test('未登录、退出和会话过期都禁止访问工作台数据',async()=>{
+ const {sql,env}=await fixture();
+ try {
+  const privatePaths=['/api/state','/api/backups','/api/backups/1','/api/attachments?task=a','/api/attachments/example'];
+  async function assertLocked(cookie=''){
+   const headers={cookie};
+   const session=await request(env,'/api/auth/get-session',{headers});
+   assert.equal(await session.json(),null);
+   for(const path of privatePaths){
+    const response=await request(env,path,{headers});
+    assert.equal(response.status,401,path);
+   }
+   const write=await request(env,'/api/state',{headers,method:'PUT',body:'{}'});
+   assert.equal(write.status,401);
+  }
+  await assertLocked();
+  const {cookie,user}=await register(env,'session@example.test');
+  const active=await request(env,'/api/auth/get-session',{headers:{cookie}});
+  assert.equal((await active.json()).user.id,user.id);
+  const logout=await request(env,'/api/auth/sign-out',{headers:{cookie},method:'POST',body:'{}'});
+  assert.equal(logout.status,200);
+  await assertLocked(cookie);
+  const other=await register(env,'expired@example.test');
+  sql.prepare('UPDATE session SET expiresAt=? WHERE userId=?').run(1,other.user.id);
+  await assertLocked(other.cookie);
+ }finally{sql.close()}
+});

@@ -1,20 +1,51 @@
 import {normalize} from './model.js';
 import {mergeState} from './merge.js';
 const $=s=>document.querySelector(s);
-export function installCloud({getDb,getKey,getOwner,setOwner,apply,toast,backup,canApply}){
- let user=null,ready=false,working=false,timer=null,generation=0,conflictResolver=null;
+export function installCloud({getDb,getKey,session,warn,offerGuestImport,onLock,apply,toast,backup,canApply}){
+ let user=session.user,working=false,timer=null,generation=0,conflictResolver=null;
  const metaKey=()=>getKey()+':sync';
  const readMeta=()=>{try{return JSON.parse(localStorage.getItem(metaKey())||'null')}catch{return null}};
- function status(text){$('#sync-status').textContent=text;$('#profile-status').textContent=text;document.querySelector('.workspace-footer>span').textContent=user?'账户自动同步 · 本机离线可用':getOwner()?'账户本机副本 · 登录后同步':'数据保存在当前浏览器';}
- async function api(path,options={}){const r=await fetch(path,{credentials:'same-origin',cache:'no-store',...options,headers:{...(options.body?{'content-type':'application/json'}:{}),...(user?{'x-workspace-owner':user.id}:{}),...options.headers}});let data;try{data=await r.json()}catch{throw Error('账户服务未启动，当前仍可本机使用')}if(!r.ok){const e=Error(data.error?.message||data.error||data.message||'请求失败');e.status=r.status;e.code=data.code;throw e}return data;}
+ let expiresAt=Date.parse(session.session.expiresAt);
+ function status(text){
+  $('#sync-status').textContent=text;
+  $('#profile-status').textContent=text;
+  $('.workspace-footer>span').textContent='账户自动同步 · 本机离线可用';
+ }
+ function lock(){
+  if(!user)return;
+  generation++;
+  user=null;
+  clearTimeout(timer);
+  conflictResolver?.(null);
+  onLock();
+  for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
+  $('#workspace').hidden=true;
+  $('#workspace').inert=true;
+  location.reload();
+ }
+ function checkResponse(r){
+  if(r.status===401||r.status===403)lock();
+ }
+ async function api(path,options={}){
+  const r=await fetch(path,{credentials:'same-origin',cache:'no-store',...options,
+   headers:{...(options.body?{'content-type':'application/json'}:{}),...(user?{'x-workspace-owner':user.id}:{}),...options.headers}});
+  checkResponse(r);
+  let data;
+  try{data=await r.json()}catch{throw Error('账户服务暂时不可用')}
+  if(!r.ok){
+   const e=Error(data.error?.message||data.error||data.message||'请求失败');
+   e.status=r.status;e.code=data.code;throw e;
+  }
+  return data;
+ }
  function schedule(){clearTimeout(timer);if(user)timer=setTimeout(()=>sync(),1200);}
  function chooseConflict(conflicts){return new Promise(resolve=>{conflictResolver=resolve;const box=$('#conflict-list');box.replaceChildren();for(const c of conflicts){const p=document.createElement('p');const parts=c.path.split('/'),entity=getDb()[parts[0]]?.find(x=>x.id===parts[1]);p.textContent=(entity?.title||entity?.name||parts[0])+' · '+(parts[2]||'删除 / 修改冲突');box.append(p)}$('#conflict-dialog').showModal()})}
  async function sync({manual=false}={}){
-  if(!user){if(manual)openAuth();return false}if(working)return false;if(!canApply()){status('正在编辑 · 保存后同步');return false}if(!navigator.onLine){status('离线 · 修改已保存在本机');return false}
+  if(!user)return false;if(working)return false;if(!canApply()){status('正在编辑 · 保存后同步');return false}if(!navigator.onLine){status('离线 · 修改已保存在本机');return false}
   const owner=user.id,epoch=generation;working=true;status('正在同步…');
   try{
    for(let attempt=0;attempt<3;attempt++){
-    const remote=await api('/api/state');if(epoch!==generation)return false;if(remote.owner!==owner){user=null;status('账户已切换 · 请重新登录');return false}
+    const remote=await api('/api/state');if(epoch!==generation)return false;if(remote.owner!==owner){lock();return false}
     const meta=readMeta(),local=structuredClone(getDb()),base=meta?.base||normalize({schemaVersion:3,tasks:[],projects:[]});let merged;
     try{merged=mergeState(base,local,remote.data)}catch(e){status('结构冲突 · 请先导出备份');toast('同步无法自动合并：'+e.message);return false}
     if(merged.conflicts.length){status('同步冲突 · 等待选择');const choice=await chooseConflict(merged.conflicts);if(!choice||epoch!==generation){status('冲突待处理 · 修改已保存在本机');return false}merged=mergeState(base,local,remote.data,choice);}
@@ -29,20 +60,75 @@ export function installCloud({getDb,getKey,getOwner,setOwner,apply,toast,backup,
     if(JSON.stringify(final)!==JSON.stringify(sent))schedule();status('已同步 · '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}));return true;
    }
    status('云端持续更新 · 请稍后重试');return false;
-  }catch(e){if(epoch!==generation)return false;status(e.status===401?'登录已过期 · 修改仍在本机':'同步未完成 · 修改已在本机');if(e.status===401)user=null;if(manual||e.status===401)toast(e.message);return false}finally{working=false}
+  }catch(e){if(epoch!==generation)return false;status('同步未完成 · 修改已在本机');if(manual)toast(e.message);return false}finally{working=false}
  }
- function openAuth(){if(!canApply()){toast('请先保存或取消当前编辑');return}if(!ready){toast('账户服务未启动，仍可本机使用');return}$('#auth-dialog').showModal();$('#auth-email').focus();}
- let mode='login';function setMode(next){mode=next;$('#auth-heading').textContent=mode==='login'?'欢迎回来':'创建你的账户';$('#auth-name-wrap').hidden=mode==='login';$('#auth-password').autocomplete=mode==='login'?'current-password':'new-password';$('#auth-submit').textContent=mode==='login'?'登录':'注册并开始';$('#auth-error').textContent='';$('#auth-password').value='';}
- $('#auth-login-tab').onclick=()=>setMode('login');$('#auth-register-tab').onclick=()=>setMode('register');$('#auth-close').onclick=()=>$('#auth-dialog').close();$('#account').onclick=()=>{if(user){$('#account-email').textContent=user.email;$('#account-dialog').showModal()}else openAuth()};$('#sync-now').onclick=()=>sync({manual:true});$('#account-close').onclick=()=>$('#account-dialog').close();
- async function activate(next){generation++;clearTimeout(timer);const previousOwner=getOwner(),guest=previousOwner?null:structuredClone(getDb());user=null;setOwner(next);user=next;$('#profile-name').textContent=next.name||next.email;$('#profile-avatar').textContent=(next.name||'序').slice(0,1);$('#account').textContent='账户';if(guest?.tasks.length&&previousOwner!==next.id&&confirm(`是否将当前本机的 ${guest.tasks.length} 个事项导入此账户？选择取消会保留本机数据，账户仍可正常使用。`)){const existing=getDb();const combined=mergeState(normalize({schemaVersion:3,tasks:[],projects:[]}),existing,guest);if(!combined.conflicts.length)apply(combined.data);else toast('本机与账户数据存在重名记录，请通过备份导入手动处理。');}await sync({manual:true});}
- $('#auth-form').onsubmit=async e=>{e.preventDefault();$('#auth-submit').disabled=true;$('#auth-error').textContent='';try{const email=$('#auth-email').value.trim(),password=$('#auth-password').value;const data=await api('/api/auth/'+(mode==='login'?'sign-in/email':'sign-up/email'),{method:'POST',body:JSON.stringify({email,password,...(mode==='register'?{name:$('#auth-name').value.trim()||email.split('@')[0]}:{rememberMe:true})})});$('#auth-password').value='';$('#auth-dialog').close();await activate(data.user);toast(mode==='login'?'已登录':'账户已创建')}catch(e){const known={INVALID_EMAIL_OR_PASSWORD:'邮箱或密码不正确',USER_ALREADY_EXISTS:'此邮箱已经注册',USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL:'此邮箱已经注册',PASSWORD_TOO_SHORT:'密码至少需要 10 个字符',TOO_MANY_REQUESTS:'操作频繁，请稍后重试'};$('#auth-error').textContent=known[e.code]||e.message}finally{$('#auth-submit').disabled=false}};
- $('#logout').onclick=async()=>{if(!user)return;const meta=readMeta();if(meta&&JSON.stringify(meta.base)!==JSON.stringify(getDb())&&!confirm('尚有未同步的修改。退出后仍保留此账户的本机副本，重新登录可继续同步。确定退出？'))return;try{await api('/api/auth/sign-out',{method:'POST',body:'{}'});generation++;user=null;setOwner(null);$('#profile-name').textContent='个人工作台';$('#profile-avatar').textContent='序';$('#account').textContent='登录 / 注册';status('本机模式 · 登录后同步');$('#account-dialog').close();}catch(e){toast(e.message)}};
- $('#password-form').onsubmit=async e=>{e.preventDefault();$('#password-error').textContent='';try{await api('/api/auth/change-password',{method:'POST',body:JSON.stringify({currentPassword:$('#current-password').value,newPassword:$('#new-password').value,revokeOtherSessions:true})});e.target.reset();toast('密码已更新，其他设备会话已退出')}catch(e){$('#password-error').textContent=e.message}};
+ $('#account').onclick=()=>{
+  $('#account-email').textContent=user.email;
+  $('#account-dialog').showModal();
+ };
+ $('#sync-now').onclick=()=>sync({manual:true});
+ $('#account-dialog').onclose=()=>{
+  $('#password-form').reset();
+  $('#password-error').textContent='';
+ };
+ $('#account-close').onclick=()=>$('#account-dialog').close();
+ $('#logout').onclick=async()=>{
+  if(!user)return;
+  const meta=readMeta();
+  if((!canApply() || JSON.stringify(meta?.base)!==JSON.stringify(getDb())) &&
+    !confirm('尚有编辑或修改未同步。退出会丢弃未保存的编辑，已保存的修改会保留在本机。确定退出？'))return;
+  $('#logout').disabled=true;
+  try{
+   await api('/api/auth/sign-out',{method:'POST',body:'{}'});
+   localStorage.removeItem('taskoranow-current-owner');
+   lock();
+  }catch{
+   if(user){
+    $('#password-error').textContent='退出未完成，请检查网络后重试';
+    $('#logout').disabled=false;
+   }
+  }
+ };
+ $('#password-form').onsubmit=async e=>{e.preventDefault();$('#password-error').textContent='';try{await api('/api/auth/change-password',{method:'POST',body:JSON.stringify({currentPassword:$('#current-password').value,newPassword:$('#new-password').value,revokeOtherSessions:true})});e.target.reset();$('#password-warning').hidden=true;toast('密码已更新，其他设备会话已退出')}catch(e){$('#password-error').textContent=e.message}};
  $('#conflict-local').onclick=()=>{$('#conflict-dialog').close();conflictResolver?.('local');conflictResolver=null};$('#conflict-remote').onclick=()=>{$('#conflict-dialog').close();conflictResolver?.('remote');conflictResolver=null};$('#conflict-cancel').onclick=()=>{$('#conflict-dialog').close();conflictResolver?.(null);conflictResolver=null};$('#conflict-dialog').addEventListener('cancel',()=>{conflictResolver?.(null);conflictResolver=null});
  const attachBody=$('#attachment-list');async function loadFiles(id){attachBody.replaceChildren();if(!user){attachBody.textContent='登录后可上传附件，每个文件最大 1MB。';return}try{const files=await api('/api/attachments?task='+encodeURIComponent(id));if($('#attachment-section').dataset.task!==id)return;if(!files.length)attachBody.textContent='尚无附件';for(const file of files){const row=document.createElement('div');row.className='attachment-row';const a=document.createElement('a');a.textContent=file.name+' · '+Math.ceil(file.size/1024)+'KB';a.href='/api/attachments/'+encodeURIComponent(file.id);a.download=file.name;const b=document.createElement('button');b.type='button';b.textContent='删除';b.onclick=async()=>{if(confirm('删除此附件？'))try{await api('/api/attachments/'+file.id,{method:'DELETE'});await loadFiles(id)}catch(e){toast(e.message)}};row.append(a,b);attachBody.append(row)}}catch(e){attachBody.textContent=navigator.onLine?e.message:'离线时无法加载云端附件';}}
- $('#attachment-file').onchange=async e=>{const file=e.target.files[0],id=$('#attachment-section').dataset.task;e.target.value='';if(!file)return;if(!user){openAuth();return}if(file.size>1_000_000){toast('附件不能超过 1MB');return}$('#attachment-upload').disabled=true;try{if(!await sync({manual:true}))throw Error('请先完成任务同步再上传附件');const response=await fetch('/api/attachments?task='+encodeURIComponent(id),{method:'POST',credentials:'same-origin',headers:{'content-type':file.type||'application/octet-stream','x-file-name':encodeURIComponent(file.name),'x-workspace-owner':user.id},body:file});if(!response.ok)throw Error((await response.json()).error);await loadFiles(id)}catch(e){toast(e.message)}finally{$('#attachment-upload').disabled=false}};
+ $('#attachment-file').onchange=async e=>{const file=e.target.files[0],id=$('#attachment-section').dataset.task;e.target.value='';if(!file)return;if(!user)return;if(file.size>1_000_000){toast('附件不能超过 1MB');return}$('#attachment-upload').disabled=true;try{if(!await sync({manual:true}))throw Error('请先完成任务同步再上传附件');const response=await fetch('/api/attachments?task='+encodeURIComponent(id),{method:'POST',credentials:'same-origin',headers:{'content-type':file.type||'application/octet-stream','x-file-name':encodeURIComponent(file.name),'x-workspace-owner':user.id},body:file});checkResponse(response);if(!response.ok)throw Error((await response.json()).error);await loadFiles(id)}catch(e){toast(e.message)}finally{$('#attachment-upload').disabled=false}};
  $('#attachment-upload').onclick=()=>$('#attachment-file').click();
- window.addEventListener('storage',e=>{if(e.key==='taskoranow-current-owner'){generation++;user=null;clearTimeout(timer);status('账户已在另一窗口切换 · 请刷新页面')}});window.addEventListener('online',()=>sync());setInterval(()=>{if(document.visibilityState==='visible'&&user)sync()},30000);
- (async()=>{try{const health=await api('/api/health');ready=health.ready;if(!ready)return;const session=await api('/api/auth/get-session');if(session?.user)await activate(session.user);else status(getOwner()?'会话已过期 · 本机副本可用':'本机模式 · 登录后同步')}catch{status('本机模式 · 账户服务未连接')}})();
+ window.addEventListener('storage',e=>{
+  if(e.key==='taskoranow-current-owner'||e.key===null)lock();
+ });
+ // A restored browser history entry must verify the session again.
+ window.addEventListener('pagehide',()=>{
+  $('#workspace').hidden=true;
+  for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
+ });
+ window.addEventListener('pageshow',e=>{if(e.persisted)lock()});
+ async function resume(){
+  if(!user)return;
+  if(Date.now()>=expiresAt){lock();return}
+  if(!navigator.onLine)return;
+  try{
+   const current=await api('/api/auth/get-session');
+   if(!user)return;
+   if(current?.user?.id!==user.id){lock();return}
+   expiresAt=Date.parse(current.session.expiresAt);
+   sync();
+  }catch{/* An already authenticated tab can keep working offline. */}
+ }
+ window.addEventListener('online',resume);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)resume()});
+ setInterval(()=>{
+  if(!user||document.hidden)return;
+  if(Date.now()>=expiresAt){lock();return}
+  if(!canApply()||working)resume();else sync();
+ },30000);
+ $('#profile-name').textContent=user.name||user.email;
+ $('#profile-avatar').textContent=(user.name||user.email).slice(0,1);
+ offerGuestImport();
+ sync();
+ if(warn){
+  $('#password-warning').hidden=false;
+  $('#account').click();
+ }
  return {changed:schedule,sync,loadFiles,async cloudBackups(){return user?api('/api/backups'):[]},async restoreCloud(revision){const result=await api('/api/backups/'+revision);backup(getKey(),JSON.stringify(getDb()));return apply(result.data)},isLoggedIn:()=>!!user};
 }

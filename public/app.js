@@ -1,10 +1,25 @@
+import {mergeState} from './merge.js';
 import {ruleEditor} from './rule-editor.js';
 import {installCloud} from './cloud.js';
 import {queueBackup,backups} from './backup.js';
 import {icon} from './icons.js';
 import {day,uid,normalize,children,descendants,available,shift,complete,matches,folderIds,folderPath,removeFolder,effective,inToday,dateDay,firstAvailable,setProjectStatus,moveTasks,renameTag,removeTag,tagIds,tagPath} from './model.js';
 const $=s=>document.querySelector(s), node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
-let dirty=false;let KEY=localStorage.getItem('taskoranow-current-owner')?'taskoranow-user:'+localStorage.getItem('taskoranow-current-owner'):'taskoranow-v1';let db,loadError=false;try{const raw=localStorage.getItem(KEY);db=raw?normalize(JSON.parse(raw)):normalize({tasks:[],projects:[]});if(raw&&!JSON.parse(raw).schemaVersion){localStorage.setItem(KEY+'-before-upgrade',raw);localStorage.setItem(KEY,JSON.stringify(db))}}catch{loadError=true;db=normalize({tasks:[],projects:[]})}let onChange=()=>{};let lastStored=localStorage.getItem(KEY);let view='today',selected='',query='',dateFilter='',calendarMonth=day().slice(0,7),sortDue=false,groupProjects=true,visibility='remaining',history=[],editing=null,collapsed=new Set(),foldedFolders=new Set();
+export function startWorkspace(session, warn) {
+const owner = session.user.id;
+const KEY = 'taskoranow-user:' + owner;
+const lastOwner = localStorage.getItem('taskoranow-current-owner');
+let dirty=false, db, loadError=false;
+let lastStored=localStorage.getItem(KEY);
+try {
+  db=lastStored ? normalize(JSON.parse(lastStored)) : normalize({schemaVersion:3,tasks:[],projects:[]});
+} catch {
+  loadError=true;
+  db=normalize({schemaVersion:3,tasks:[],projects:[]});
+}
+localStorage.setItem('taskoranow-current-owner',owner);
+let onChange=()=>{};
+let view='today',selected='',query='',dateFilter='',calendarMonth=day().slice(0,7),sortDue=false,groupProjects=true,visibility='remaining',history=[],editing=null,collapsed=new Set(),foldedFolders=new Set();
 const titles={inbox:'收件箱',today:'今日',forecast:'预测',projects:'项目',tags:'标签',flagged:'已标记',available:'可执行',review:'回顾',done:'已完成',folder:'项目文件夹',dropped:'已放弃',perspective:'自定义透视'};
 function toast(s){$('#toast').textContent=s;$('#toast').classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').classList.remove('show'),3500)}
 function commit(fn){if(localStorage.getItem(KEY)!==lastStored){toast('其他窗口已修改数据，请刷新后再操作，避免覆盖。');return false}if(loadError){toast('原有数据读取失败，请先导出原始数据并检查备份，暂不覆盖。');return false}const before=JSON.stringify(db);try{fn();db=normalize(db);localStorage.setItem(KEY,JSON.stringify(db));lastStored=localStorage.getItem(KEY);queueBackup(KEY,before);onChange();history.push(before);if(history.length>30)history.shift();render();return true}catch(e){db=JSON.parse(before);toast('保存失败：'+e.message);render();return false}}
@@ -69,7 +84,7 @@ $('#edit-form').onsubmit=e=>{
 $('#delete').onclick=()=>{if(!confirm(editing.kind==='tag'?'删除此标签？任务会保留，子标签提升到上一级。':editing.kind==='folder'?'删除此文件夹？其中的项目和子文件夹将移到上一级，任务会保留。':'确定删除？删除任务会同时删除子任务；删除项目会将事项移回收件箱。'))return;const {kind,id}=editing;const ok=commit(()=>{if(kind==='task'){const ids=descendants(db,id);db.tasks=db.tasks.filter(t=>!ids.has(t.id))}else if(kind==='project'){db.projects=db.projects.filter(p=>p.id!==id);for(const t of db.tasks)if(t.project===id)t.project='';selected=''}else if(kind==='folder'){const parent=db.folders.find(f=>f.id===id)?.parent||'';removeFolder(db,id);if(view==='folder'&&selected===id){view=parent?'folder':'projects';selected=parent}}else if(kind==='tag'){removeTag(db,id);selected=''}else{db.perspectives=db.perspectives.filter(p=>p.id!==id);view='today';selected=''}});if(ok){dirty=false;$('#editor').close();render()}};
 $('#close').onclick=$('#cancel').onclick=()=>closeEditor();$('#add').onclick=()=>edit('task');$('#new-project').onclick=()=>edit('project');$('#new-perspective').onclick=()=>edit('perspective');$('#menu').onclick=()=>$('#sidebar').classList.toggle('open');$('#nav-scrim').onclick=()=>$('#sidebar').classList.remove('open');$('#search').oninput=e=>{query=e.target.value;render()};$('#capture').onsubmit=e=>{e.preventDefault();const title=$('#entry').value.trim();if(title&&commit(()=>db.tasks.push({id:uid(),title,done:false,tags:view==='tags'&&selected?[selected]:[],project:view==='projects'?selected:'',planned:view==='today'?day():'',flagged:view==='flagged',due:view==='forecast'&&dateFilter&&dateFilter!=='overdue'?dateFilter:'',mode:'parallel',status:'active'})))$('#entry').value=''};
 $('#undo').onclick=()=>{if(!history.length)return;if(localStorage.getItem(KEY)!==lastStored){toast('其他窗口已修改数据，请刷新后再撤销');return}queueBackup(KEY,JSON.stringify(db));const previous=history[history.length-1];try{localStorage.setItem(KEY,previous);lastStored=previous;db=JSON.parse(previous);history.pop();onChange();render();toast('已撤销上一步')}catch(e){toast('撤销失败：'+e.message)}};
-$('#export').onclick=()=>{const raw=loadError?localStorage.getItem(KEY):JSON.stringify(db,null,2);const u=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const a=node('a');a.href=u;a.download=`taskoranow-${day()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};$('#import').onclick=()=>$('#import-file').click();$('#import-file').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const imported=normalize(JSON.parse(await file.text()));if(confirm(`导入 ${imported.tasks.length} 个事项和 ${imported.projects.length} 个项目，将替换当前数据。请先导出备份。`)){if(loadError){localStorage.setItem(KEY,JSON.stringify(imported));loadError=false;lastStored=localStorage.getItem(KEY);db=imported;render()}else commit(()=>db=imported);toast('导入完成')}}catch(e){toast('导入失败：'+e.message)}e.target.value=''};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#editor').open){e.preventDefault();closeEditor();return}if(e.ctrlKey||e.metaKey||e.altKey||$('#editor').open||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;if(e.key==='n'){e.preventDefault();edit('task')}if(e.key==='/'){e.preventDefault();$('#search').focus()}});window.addEventListener('storage',e=>{if(e.key===KEY){if($('#editor').open){toast('另一窗口修改了数据，请关闭详情后刷新以免覆盖。');return}try{db=normalize(JSON.parse(e.newValue));lastStored=e.newValue;history=[];render()}catch{toast('另一窗口的数据无法读取，请导出备份。')}}});if(loadError)toast('原有数据读取失败，已阻止覆盖，请导出备份检查。');if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js');
+$('#export').onclick=()=>{const raw=loadError?localStorage.getItem(KEY):JSON.stringify(db,null,2);const u=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const a=node('a');a.href=u;a.download=`taskoranow-${day()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};$('#import').onclick=()=>$('#import-file').click();$('#import-file').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const imported=normalize(JSON.parse(await file.text()));if(confirm(`导入 ${imported.tasks.length} 个事项和 ${imported.projects.length} 个项目，将替换当前数据。请先导出备份。`)){if(loadError){localStorage.setItem(KEY,JSON.stringify(imported));loadError=false;lastStored=localStorage.getItem(KEY);db=imported;render()}else commit(()=>db=imported);toast('导入完成')}}catch(e){toast('导入失败：'+e.message)}e.target.value=''};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#editor').open){e.preventDefault();closeEditor();return}if(e.ctrlKey||e.metaKey||e.altKey||$('#editor').open||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;if(e.key==='n'){e.preventDefault();edit('task')}if(e.key==='/'){e.preventDefault();$('#search').focus()}});window.addEventListener('storage',e=>{if(e.key===KEY){if($('#editor').open){toast('另一窗口修改了数据，请关闭详情后刷新以免覆盖。');return}try{db=normalize(JSON.parse(e.newValue));lastStored=e.newValue;history=[];render()}catch{toast('另一窗口的数据无法读取，请导出备份。')}}});if(loadError)toast('原有数据读取失败，已阻止覆盖，请导出备份检查。');
 
 function prettyDate(d){const time=d.slice(10).replace('T',' ');d=dateDay(d);if(d===day())return '今天'+time;if(d===shift(day(),1,'day'))return '明天'+time;return new Date(d+'T12:00:00').toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'})+time;}
 function renderCalendar(){const box=$('#forecast'),toolbar=node('div',undefined,'forecast-toolbar'),left=node('div');const [year,month]=calendarMonth.split('-').map(Number);const move=delta=>{const d=new Date(year,month-1+delta,1,12);calendarMonth=day(d).slice(0,7);render()};left.append(button('‹',()=>move(-1),'month-nav'),node('h2',`${year}年 ${month}月`),button('›',()=>move(1),'month-nav'));const back=button('回到今天',()=>{calendarMonth=day().slice(0,7);dateFilter=day();render()},'today-jump');toolbar.append(left,back);const card=node('div',undefined,'calendar-card'),week=node('div',undefined,'week-row');for(const w of ['周一','周二','周三','周四','周五','周六','周日'])week.append(node('span',w));const grid=node('div',undefined,'calendar-grid'),first=new Date(year,month-1,1,12);const offset=(first.getDay()+6)%7,total=new Date(year,month,0).getDate(),cells=Math.ceil((offset+total)/7)*7;for(let i=0;i<cells;i++){const d=new Date(year,month-1,1-offset+i,12),key=day(d),outside=d.getMonth()!==month-1;const b=button('',()=>{dateFilter=key;render()},'calendar-day'+(outside?' outside':'')+(key===day()?' today':'')+(dateFilter===key?' selected-day':''));b.setAttribute('aria-label',key);b.append(node('span',String(d.getDate()),'day-number'+(outside?' outside-number':'')));const events=db.tasks.filter(t=>{const e=effective(db,t);return !e.done&&!e.dropped&&[e.due,e.defer,e.planned].some(d=>dateDay(d)===key)});if(events.length){const dots=node('span',undefined,'day-events');for(const t of events.slice(0,4)){const dot=node('i');dot.style.background=dateDay(effective(db,t).due)===key?'#6f927f':'#c08a55';dots.append(dot)}b.append(dots,node('span',`${events.length} 个事项`,'event-count'))}grid.append(b)}card.append(week,grid);const foot=node('div',undefined,'forecast-footer');foot.append(node('span',dateFilter&&dateFilter!=='overdue'?dateFilter+' · 当日安排':'选择日期，查看开始或到期的事项'));foot.append(button('查看逾期',()=>{dateFilter='overdue';render()}),button('全部日程',()=>{dateFilter='';render()}));box.append(toolbar,card,foot)}
@@ -109,7 +124,26 @@ document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLower
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 dragTarget($('#library-root'),'root','');readView();render();
 
-function getOwner(){return KEY.startsWith('taskoranow-user:')?KEY.slice('taskoranow-user:'.length):null}
-function switchOwner(user){if(dirty)throw Error('请先保存或取消正在编辑的事项');const next=user?'taskoranow-user:'+user.id:'taskoranow-v1';if(KEY===next)return;const raw=localStorage.getItem(next);let nextDb;try{nextDb=raw?normalize(JSON.parse(raw)):normalize({schemaVersion:3,tasks:[],projects:[]})}catch{throw Error('此账户的本机副本损坏，请先导出备份')}KEY=next;db=nextDb;lastStored=raw;history=[];bulkSelection.clear();if(user)localStorage.setItem('taskoranow-current-owner',user.id);else localStorage.removeItem('taskoranow-current-owner');view='today';selected='';dirty=false;$('#editor').close();loadError=false;readView();render();}
-function applyRemote(data){if(dirty)return false;if(localStorage.getItem(KEY)!==lastStored)return false;try{const next=normalize(data),body=JSON.stringify(next);if(body===JSON.stringify(db))return true;queueBackup(KEY,JSON.stringify(db));localStorage.setItem(KEY,body);lastStored=body;db=next;history=[];render();return true}catch{return false}}
-const cloud=installCloud({getDb:()=>db,getKey:()=>KEY,getOwner,setOwner:switchOwner,apply:applyRemote,toast,backup:queueBackup,canApply:()=>!dirty});onChange=()=>cloud.changed();
+function applyRemote(data){if(loadError||dirty)return false;if(localStorage.getItem(KEY)!==lastStored)return false;try{const next=normalize(data),body=JSON.stringify(next);if(body===JSON.stringify(db))return true;queueBackup(KEY,JSON.stringify(db));localStorage.setItem(KEY,body);lastStored=body;db=next;history=[];render();return true}catch{return false}}
+// The old guest store is considered only after a verified sign-in. Never
+// use a cached owner id as proof of identity or import another account's data.
+function offerGuestImport() {
+  const key = 'taskoranow-v1';
+  if (lastOwner || loadError || localStorage.getItem(key+':imported')) return;
+  const raw = localStorage.getItem(key);
+  if (!raw) return;
+  try {
+    const guest = normalize(JSON.parse(raw));
+    if (!guest.tasks.length && !guest.projects.length) return;
+    if (!confirm('发现旧版本机数据，是否导入当前账户？取消将保留原始数据。')) return;
+    if (!JSON.parse(raw).schemaVersion) localStorage.setItem(key+'-before-upgrade',raw);
+    const combined = mergeState(normalize({schemaVersion:3,tasks:[],projects:[]}),db,guest);
+    if (combined.conflicts.length || !applyRemote(combined.data)) throw Error();
+    localStorage.setItem(key+':imported','1');
+  } catch { toast('无法合并旧版本机数据，已保留原始副本'); }
+}
+const cloud=installCloud({session,warn,offerGuestImport,getDb:()=>db,getKey:()=>KEY,
+  apply:applyRemote,toast,backup:queueBackup,canApply:()=>!dirty&&!loadError,
+  onLock:()=>{dirty=false}});
+onChange=()=>cloud.changed();
+}
