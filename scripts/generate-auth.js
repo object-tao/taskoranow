@@ -1,0 +1,12 @@
+import { DatabaseSync } from 'node:sqlite';
+import { getMigrations } from 'better-auth/db/migration';
+import { createAuth } from '../server/auth.js';
+import { randomBytes } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
+const db = new DatabaseSync(':memory:');
+const auth = createAuth({ AUTH_DB:db, APP_ORIGIN:'http://127.0.0.1:4173', BETTER_AUTH_SECRET:randomBytes(48).toString('base64url') });
+const migrations=await getMigrations(auth.options);
+writeFileSync('migrations/0001_auth.sql',await migrations.compileMigrations());
+await migrations.runMigrations();
+console.log('Generated and validated Better Auth schema.');
+db.close();

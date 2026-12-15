@@ -1,0 +1,33 @@
+{
+  "name": "taskoranow",
+  "main": "server/worker.js",
+  "account_id": "ab8ac7142cabc51b891e1a119a2a2710",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "taskoranow-db",
+      "database_id": "f52c8b29-e0e7-4177-859b-efef32059c03",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "APP_ORIGIN": "https://taskoranow.com"
+  },
+  "routes": [
+    {
+      "pattern": "taskoranow.com",
+      "custom_domain": true
+    }
+  ]
+}

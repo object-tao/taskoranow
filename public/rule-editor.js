@@ -1,0 +1,19 @@
+// Visual editor for the shared all / any / not perspective rule format.
+const labels={status:'状态',flagged:'重要标记',project:'所属项目',folder:'所属文件夹',tag:'包含标签',due:'截止范围',planned:'计划执行',maxEstimate:'最长用时（分钟）',text:'包含文字',hasNote:'包含备注'};
+const element=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e};
+function parse(rule){const nodes=[];for(const [key,value]of Object.entries(rule)){if(key==='all'||key==='any')nodes.push({type:key,children:value.map(parse)});else if(key==='not')nodes.push({type:'not',children:value.any&&Object.keys(value).length===1?value.any.map(parse):[parse(value)]});else if(value&&labels[key])nodes.push({type:'condition',key,value});}return nodes.length===1?nodes[0]:{type:'all',children:nodes};}
+function serialize(node){if(node.type==='condition')return {[node.key]:node.key==='maxEstimate'?Number(node.value)||0:['flagged','hasNote'].includes(node.key)?true:node.value};if(node.type==='not')return {not:{any:node.children.map(serialize)}};return {[node.type]:node.children.map(serialize)};}
+export function ruleEditor(rule,{projects,folders,tags},onChange){let tree=parse(rule);if(tree.type==='condition')tree={type:'all',children:[tree]};const host=element('div');host.className='rule-editor';
+ function changed(){onChange(JSON.stringify(serialize(tree)));}
+ function action(text,fn){const b=element('button',text);b.type='button';b.onclick=fn;return b}
+ function select(options,current,fn){const s=element('select');for(const [v,n]of options){const o=element('option',n);o.value=v;s.append(o)}s.value=String(current);s.onchange=()=>fn(s.value);return s}
+ function render(){host.replaceChildren(renderNode(tree,0,null));changed();}
+ function renderNode(n,depth,remove){const box=element('div');box.className=n.type==='condition'?'rule-condition':'rule-group';if(n.type==='condition'){
+  box.append(select(Object.entries(labels),n.key,key=>{n.key=key;n.value={status:'remaining',flagged:true,due:'today',planned:'today',maxEstimate:30,text:'',hasNote:true,project:projects[0]?.[0]||'',folder:folders[0]?.[0]||'',tag:tags[0]?.[0]||''}[key];render()}));
+  let choices;if(n.key==='status')choices=[['remaining','未完成'],['available','可执行'],['first','第一可执行'],['blocked','暂不可执行'],['done','已完成'],['dropped','已放弃'],['any','全部状态']];if(n.key==='project')choices=projects;if(n.key==='folder')choices=folders;if(n.key==='tag')choices=tags;if(n.key==='due')choices=[['today','今天及逾期'],['overdue','逾期'],['week','未来七天及逾期']];if(n.key==='planned')choices=[['today','今天及之前']];if(['flagged','hasNote'].includes(n.key))choices=[['true','是']];
+  if(choices){if(!choices.length)box.append(element('span','请先创建对应项目、文件夹或标签'));else box.append(select(choices,n.value,value=>{n.value=value;changed()}));}else{const input=element('input');input.type=n.key==='maxEstimate'?'number':'text';if(input.type==='number')input.min=1;input.value=n.value;input.oninput=()=>{n.value=input.value;changed()};box.append(input)}
+ }else{const header=element('div');header.className='rule-group-header';header.append(select([['all','满足以下全部条件'],['any','满足以下任一条件'],['not','排除以下任一条件']],n.type,type=>{n.type=type;render()}));if(remove)header.append(action('移除组',remove));box.append(header);for(const child of n.children)box.append(renderNode(child,depth+1,()=>{n.children.splice(n.children.indexOf(child),1);render()}));const controls=element('div');controls.className='rule-actions';controls.append(action('＋ 条件',()=>{n.children.push({type:'condition',key:'status',value:'remaining'});render()}));if(depth<6)controls.append(action('＋ 条件组',()=>{n.children.push({type:'all',children:[{type:'condition',key:'status',value:'available'}]});render()}));box.append(controls);}
+ if(n.type==='condition'&&remove)box.append(action('×',remove));return box;
+ }
+ render();return {element:host,value:()=>serialize(tree)};
+}
