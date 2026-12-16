@@ -40,7 +40,7 @@ function mutate(db,a){
   if(!list)throw Error('未知类型');
   let item=list.find(t=>t.id===a.id);
   if(a.id&&!item)throw Error('此项已被删除');
-  if(a.raw&&JSON.stringify(item)!==a.raw)throw Error('内容已在其他设备更新，请关闭后重新编辑');
+  if(a.raw&&!same(item,JSON.parse(a.raw)))throw Error('内容已在其他设备更新，请关闭后重新编辑');
   if(a.op==='delete'){
     if(!item)throw Error('请选择要删除的内容');
     if(a.type==='folder')removeFolder(db,item.id);
@@ -53,9 +53,14 @@ function mutate(db,a){
     if(!item){item={id:uid()};list.push(item)}
     if(a.type==='task'){
       if(a.start&&a.due&&a.start.slice(0,10)>a.due.slice(0,10))throw Error('截止不能早于推迟日期');
-      Object.assign(item,{title:a.title.trim(),note:a.note,tags:a.tags,planned:a.planned,due:a.due,
+      // Do not replace absent web fields with empty editor defaults.
+      // Otherwise a phone title edit can conflict with a new web note.
+      const edits={title:a.title.trim(),note:a.note,tags:a.tags,planned:a.planned,due:a.due,
         defer:a.start,flagged:a.marked,estimate:a.estimate,
-        repeat:a.unit?{unit:a.unit,interval:a.interval,from:a.from}:null});
+        repeat:a.unit?{unit:a.unit,interval:a.interval,from:a.from}:null};
+      for(const [key,value] of Object.entries(edits)){
+        if(value || item[key]!==undefined)item[key]=value;
+      }
       if(item.project!==a.project||item.parent!==a.parent)moveTasks(db,[item.id],a.project,a.parent);
     }else if(a.type==='project'){
       if(a.parent&&!db.folders.some(f=>f.id===a.parent))throw Error('文件夹已不存在');
@@ -67,6 +72,7 @@ function mutate(db,a){
 export function mobile(a){
   const db=normalize(JSON.parse(a.local));
   if(a.op==='view')return projectView(db);
+  if(a.op==='same')return same(db,JSON.parse(a.other));
   if(a.op==='merge'){
     const remote=normalize(JSON.parse(a.remote));
     const {data,conflicts}=mergeState(normalize(JSON.parse(a.base)),db,remote,a.prefer||'');

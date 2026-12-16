@@ -25,7 +25,21 @@ jobs:
           id=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; print(next(d["udid"] for k,v in reversed(list(json.load(sys.stdin)["devices"].items())) if "iOS" in k for d in v if d["name"].startswith("iPhone") and "Pro" in d["name"]))')
           echo "PHONE=$id" >> "$GITHUB_ENV"
           xcrun simctl boot "$id"
+      - name: Bundle the ready-to-open Mac project
+        run: |
+          mkdir -p build/TaskoraNow-iPhone
+          cp -R TaskoraNow.xcodeproj TaskoraNow Tests README.md build/TaskoraNow-iPhone/
+          cd build && ditto -c -k --keepParent TaskoraNow-iPhone TaskoraNow-Xcode.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TaskoraNow-Xcode
+          path: ios/build/TaskoraNow-Xcode.zip
+      - name: Type check Swift against the iPhone SDK
+        run: |
+          set -o pipefail
+          xcrun swiftc -parse-as-library -typecheck -module-name TaskoraNow -target arm64-apple-ios17.0 -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -Xfrontend -warn-long-expression-type-checking=1500 TaskoraNow/*.swift 2>&1 | tee typecheck.log
       - name: Build for iPhone
+        timeout-minutes: 7
         run: |
           set -o pipefail
           xcodebuild -scheme TaskoraNow -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tee build.log | tail -15
@@ -39,6 +53,9 @@ jobs:
       - name: Launch in Simulator
         run: |
           xcrun simctl install "$PHONE" build/Build/Products/Debug-iphonesimulator/TaskoraNow.app
+          xcrun simctl launch --terminate-running-process "$PHONE" com.taskoranow.ios
+          sleep 4
+          xcrun simctl io "$PHONE" screenshot build/Login.png
           xcrun simctl launch --terminate-running-process "$PHONE" com.taskoranow.ios --preview
           sleep 5
           xcrun simctl io "$PHONE" screenshot build/Today.png
@@ -51,7 +68,6 @@ jobs:
           path: |
             ios/build/TaskoraNow-unsigned.ipa
             ios/build/Today.png
+            ios/build/Login.png
             ios/build/Build/Products/Debug-iphonesimulator/TaskoraNow.app
-            ios/TaskoraNow.xcodeproj
-            ios/TaskoraNow
-            ios/Tests
+            ios/README.md

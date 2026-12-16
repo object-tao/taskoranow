@@ -158,7 +158,10 @@ struct Conflict: Identifiable {
                     previous = nil
                     continue
                 }
-                if merge.local != local { previous = nil }
+                if merge.local != local {
+                    let equivalent:Bool = try engine.call(["op":"same","local":local,"other":merge.local])
+                    if !equivalent { previous = nil }
+                }
                 if snapshot.pending || snapshot.base != merge.local {
                     try apply(Snapshot(base:merge.local,local:merge.local))
                 } else { board = try engine.view(local) }

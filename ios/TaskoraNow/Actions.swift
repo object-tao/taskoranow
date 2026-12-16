@@ -29,6 +29,7 @@ enum Scope: Equatable {
 
 struct ActionList: View {
     @EnvironmentObject var store: Workspace
+    @Environment(\.dismiss) private var dismiss
     let scope: Scope
     @State private var day = Date()
     @State private var calendar = false
@@ -46,7 +47,8 @@ struct ActionList: View {
         let all = scope.rows(store.board,date:key)
         let rows = availableOnly ? all.filter(\.available) : all
         let late = scope == .today ? rows.filter { !$0.deadline.isEmpty && String($0.deadline.prefix(10)) < Dates.key() } : []
-        let other = late.isEmpty ? rows : rows.filter { !late.map(\.id).contains($0.id) }
+        let lateIDs = Set(late.map(\.id))
+        let other = rows.filter { !lateIDs.contains($0.id) }
         List {
             if scope == .today { TodayCard(count:all.count).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
             if scope == .forecast { dateStrip }
@@ -89,6 +91,7 @@ struct ActionList: View {
                 }
             }
         }
+        .onChange(of:project?.id) { old,new in if old != nil && new == nil { dismiss() } }
         .sheet(isPresented:$calendar) {
             NavigationStack {
                 DatePicker("预测日期",selection:$day,displayedComponents:.date).datePickerStyle(.graphical).padding()
@@ -177,13 +180,23 @@ struct TaskRow: View {
     @EnvironmentObject var store: Workspace
     let item: ActionItem
     var showDepth=false
+    private var subtitle:String {
+        var parts = [store.board.project(item.project)]
+        for label in item.labels { parts.append("#" + label) }
+        if item.estimate>0 { parts.append(String(item.estimate) + " 分钟") }
+        return parts.joined(separator:"  ·  ")
+    }
+    private var checkColor:Color {
+        if item.done { return .pine }
+        return item.deadline.isEmpty ? .sage : .orange
+    }
     var body: some View {
         HStack(alignment:.top,spacing:10) {
             Button {
                 store.perform("toggle",item)
             } label: {
                 Image(systemName:item.done ? "checkmark.circle.fill" : "circle")
-                    .font(.title2).foregroundStyle(item.done ? Color.pine : item.deadline.isEmpty ? .sage : .orange)
+                    .font(.title2).foregroundStyle(checkColor)
                     .frame(width:36,height:44)
             }.accessibilityLabel(item.done ? "重新打开" : "完成").disabled(item.dropped)
             Button { store.editor = .task(item) } label: {
@@ -194,7 +207,7 @@ struct TaskRow: View {
                         if !item.unit.isEmpty { Image(systemName:"repeat").font(.caption).foregroundStyle(.secondary) }
                         if item.flagged { Image(systemName:"flag.fill").foregroundStyle(.orange).font(.caption) }
                     }
-                    Text(([store.board.project(item.project)] + item.labels.map{"#"+$0} + (item.estimate>0 ? ["\(item.estimate) 分钟"] : [])).joined(separator:"  ·  "))
+                    Text(subtitle)
                         .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                     if !item.deadline.isEmpty {
                         Text("截止 " + Dates.short(item.deadline)).font(.caption)

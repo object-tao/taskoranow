@@ -6,7 +6,7 @@ extension Color {
     static let paper = Color(uiColor: .systemGroupedBackground)
 }
 extension View {
-    func workspaceAlerts(_ store: Workspace) -> some View {
+    @MainActor func workspaceAlerts(_ store: Workspace) -> some View {
         alert("序事",isPresented:Binding(get:{ store.message != nil },set:{ if !$0 { store.message=nil } })) {
             Button("好") { store.message=nil }
         } message: { Text(store.message ?? "") }
