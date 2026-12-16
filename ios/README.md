@@ -25,7 +25,7 @@
 
 ## 从仓库生成工程
 
-在 Mac 上安装 Xcode、Node.js 和 XcodeGen，在仓库根目录运行以下命令。
+在 Mac 上安装 Xcode、Node.js 24 和 XcodeGen，在仓库根目录运行以下命令。
 
 ```sh
 bash ios/generate.sh

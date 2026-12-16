@@ -2,5 +2,5 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 node build-engine.mjs
-swift Icon.swift
+node build-icon.mjs
 xcodegen generate

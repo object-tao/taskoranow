@@ -21,6 +21,7 @@ targets:
         buildPhase: resources
     settings:
       base:
+        TARGETED_DEVICE_FAMILY: "1"
         PRODUCT_BUNDLE_IDENTIFIER: com.taskoranow.ios
         INFOPLIST_KEY_CFBundleDisplayName: 序事
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
@@ -37,6 +38,7 @@ targets:
       - target: TaskoraNow
     settings:
       base:
+        TARGETED_DEVICE_FAMILY: "1"
         PRODUCT_BUNDLE_IDENTIFIER: com.taskoranow.ios.tests
 schemes:
   TaskoraNow:
