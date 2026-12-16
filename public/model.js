@@ -22,6 +22,15 @@ export function validateFolders(db){validateTree(db.folders,'文件夹')}
 export function folderPath(db,id){return treePath(db.folders,id)}
 export function tagPath(db,id){return treePath(db.tags,id)}
 function treePath(items,id){const parts=[],seen=new Set();while(id&&!seen.has(id)){seen.add(id);const x=items.find(x=>x.id===id);if(!x)break;parts.unshift(x.name);id=x.parent}return parts.join(' / ')}
+export function updateFolder(db,id,parent,name) {
+  const folder=db.folders.find(f=>f.id===id);
+  if(!folder) throw Error('文件夹已不存在，请重新选择');
+  const nextName=(name??folder.name).trim();
+  if(!nextName) throw Error('请输入文件夹名称');
+  if(parent&&!db.folders.some(f=>f.id===parent)) throw Error('上级文件夹已不存在，请重新选择');
+  if(parent&&folderIds(db,id).has(parent)) throw Error('不能移入自身或子文件夹');
+  Object.assign(folder,{name:nextName,parent});
+}
 export function removeFolder(db,id){const f=db.folders.find(f=>f.id===id);if(!f)return;for(const c of db.folders)if(c.parent===id)c.parent=f.parent||'';for(const p of db.projects)if(p.folder===id)p.folder=f.parent||'';db.folders=db.folders.filter(f=>f.id!==id)}
 function strings(values){return [...new Set((Array.isArray(values)?values:[]).filter(v=>typeof v==='string'&&v.trim()).map(v=>v.trim()))]}
 export function normalize(raw){
