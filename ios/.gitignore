@@ -1,0 +1,10 @@
+*.xcodeproj/
+DerivedData/
+TaskoraNow/Engine.js
+TaskoraNow/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+*.ipa
+*.p12
+*.p8
+*.mobileprovision
+*.xcarchive/
+build/

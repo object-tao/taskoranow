@@ -1,0 +1,57 @@
+name: iPhone
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['ios/**', 'public/model.js', 'public/merge.js', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['ios/**', 'public/model.js', 'public/merge.js', '.github/workflows/ios.yml']
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v6
+      - name: Generate Xcode project
+        run: |
+          xcodebuild -version
+          command -v xcodegen >/dev/null || brew install xcodegen
+          bash generate.sh
+          id=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; print(next(d["udid"] for k,v in reversed(list(json.load(sys.stdin)["devices"].items())) if "iOS" in k for d in v if d["name"].startswith("iPhone") and "Pro" in d["name"]))')
+          echo "PHONE=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
+      - name: Build for iPhone
+        run: |
+          set -o pipefail
+          xcodebuild -scheme TaskoraNow -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tee build.log | tail -15
+          mkdir -p build/Payload
+          cp -R build/Build/Products/Release-iphoneos/TaskoraNow.app build/Payload/
+          cd build && ditto -c -k --keepParent Payload TaskoraNow-unsigned.ipa
+      - name: Run iPhone tests
+        run: |
+          set -o pipefail
+          xcodebuild -scheme TaskoraNow -destination "platform=iOS Simulator,id=$PHONE" -derivedDataPath build -parallel-testing-enabled NO test | tee test.log | tail -40
+      - name: Launch in Simulator
+        run: |
+          xcrun simctl install "$PHONE" build/Build/Products/Debug-iphonesimulator/TaskoraNow.app
+          xcrun simctl launch --terminate-running-process "$PHONE" com.taskoranow.ios --preview
+          sleep 5
+          xcrun simctl io "$PHONE" screenshot build/Today.png
+      - name: Diagnostics
+        if: failure()
+        run: grep -E '(error:|warning:|failed)' *.log | head -100 || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TaskoraNow-iPhone
+          path: |
+            ios/build/TaskoraNow-unsigned.ipa
+            ios/build/Today.png
+            ios/build/Build/Products/Debug-iphonesimulator/TaskoraNow.app
+            ios/TaskoraNow.xcodeproj
+            ios/TaskoraNow
+            ios/Tests

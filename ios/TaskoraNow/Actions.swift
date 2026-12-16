@@ -1,0 +1,220 @@
+import SwiftUI
+
+enum Scope: Equatable {
+    case today, inbox, forecast, flagged, available, done, project(String), tag(String), custom(String)
+    func rows(_ board:Board, date:String) -> [ActionItem] {
+        switch self {
+        case .tag(let id),.custom(let id):
+            let group: [Perspective]
+            if case .tag = self { group=board.tags } else { group=board.perspectives }
+            let tasks=Dictionary(uniqueKeysWithValues:board.tasks.map { ($0.id,$0) })
+            return group.first(where:{$0.id==id})?.ids.compactMap { tasks[$0] } ?? []
+        case .done: return board.tasks.filter(\.done).sorted { $0.completed > $1.completed }
+        default: break
+        }
+        return board.tasks.filter { row in
+            guard row.remaining else { return false }
+            switch self {
+            case .today: return row.today
+            case .inbox: return row.project.isEmpty
+            case .forecast: return row.dates.contains(date)
+            case .flagged: return row.flagged
+            case .available: return row.available
+            case .project(let id): return row.project==id
+            default: return false
+            }
+        }
+    }
+}
+
+struct ActionList: View {
+    @EnvironmentObject var store: Workspace
+    let scope: Scope
+    @State private var day = Date()
+    @State private var calendar = false
+    @State private var availableOnly = false
+    private var key: String { Dates.key(day) }
+    private var project: GroupItem? {
+        guard case .project(let id) = scope else { return nil }
+        return store.board.projects.first { $0.id==id }
+    }
+    private var planned: String {
+        if scope == .forecast { return key }
+        return scope == .today ? Dates.key() : ""
+    }
+    var body: some View {
+        let all = scope.rows(store.board,date:key)
+        let rows = availableOnly ? all.filter(\.available) : all
+        let late = scope == .today ? rows.filter { !$0.deadline.isEmpty && String($0.deadline.prefix(10)) < Dates.key() } : []
+        let other = late.isEmpty ? rows : rows.filter { !late.map(\.id).contains($0.id) }
+        List {
+            if scope == .today { TodayCard(count:all.count).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+            if scope == .forecast { dateStrip }
+            if scope != .done {
+                Section {
+                    Picker("任务显示",selection:$availableOnly) {
+                        Text("全部待办").tag(false)
+                        Text("可执行").tag(true)
+                    }.pickerStyle(.segmented)
+                }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            }
+            if !late.isEmpty {
+                Section { ForEach(late) { TaskRow(item:$0) } } header: { Text("已逾期 · \(late.count)").foregroundStyle(.red) }
+            }
+            if !other.isEmpty {
+                Section {
+                    ForEach(other) { TaskRow(item:$0,showDepth:project != nil) }
+                } header: {
+                    Text((scope == .forecast ? Dates.formatter("M月d日 EEEE").string(from:day) : scope == .today ? "今日安排" : "事项") + " · \(other.count)")
+                }
+            }
+            if rows.isEmpty {
+                ContentUnavailableView(scope == .today ? "今天的清单已清空" : "暂无事项",systemImage:"checkmark.circle",
+                    description:Text(availableOnly ? "切回全部待办查看其他事项。" : "下拉同步，或点右下角添加事项。"))
+                    .listRowBackground(Color.clear)
+            }
+            if scope != .today { SyncFootnote().listRowBackground(Color.clear) }
+        }
+        .refreshable { await store.sync() }
+        .safeAreaInset(edge:.bottom) { Color.clear.frame(height:56).allowsHitTesting(false) }
+        .overlay(alignment:.bottomTrailing) {
+            if scope != .done {
+                AddButton { store.editor = .newTask(project:project?.id ?? "",planned:planned) }
+            }
+        }
+        .toolbar {
+            if let project {
+                ToolbarItem(placement:.topBarTrailing) {
+                    Button("编辑项目",systemImage:"ellipsis.circle") { store.editor = .group(project) }
+                }
+            }
+        }
+        .sheet(isPresented:$calendar) {
+            NavigationStack {
+                DatePicker("预测日期",selection:$day,displayedComponents:.date).datePickerStyle(.graphical).padding()
+                    .toolbar { Button("完成"){calendar=false} }
+            }.presentationDetents([.medium,.large])
+        }
+    }
+
+    private var dateStrip: some View {
+        VStack(spacing:14) {
+            HStack {
+                Button { day=Dates.shift(day,-7) } label: { Image(systemName:"chevron.left") }
+                Spacer()
+                Button(Dates.formatter("yyyy年 M月").string(from:day)) { calendar=true }.bold()
+                Spacer()
+                Button("今天"){day=Date()}
+                Button {day=Dates.shift(day,7)} label: {Image(systemName:"chevron.right").padding(.leading,8)}
+            }
+            HStack(spacing:2) {
+                ForEach(-3...3,id:\.self) { offset in
+                    let date=Dates.shift(day,offset)
+                    let dateKey=Dates.key(date)
+                    let count=store.board.tasks.filter{$0.remaining && $0.dates.contains(dateKey)}.count
+                    Button { day=date } label: {
+                        VStack(spacing:6) {
+                            Text(Dates.formatter("EEEEE").string(from:date)).font(.caption)
+                            Text(Dates.formatter("d").string(from:date)).font(.headline)
+                            Text(count>0 ? "\(count)" : "·").font(.caption2)
+                        }.frame(maxWidth:.infinity).padding(.vertical,9)
+                        .foregroundStyle(offset==0 ? Color.white : Color.primary)
+                        .background(offset==0 ? Color.pine : Color.clear,in:Capsule())
+                    }
+                }
+            }
+        }.buttonStyle(.plain).padding(.vertical,4)
+    }
+}
+
+struct AddButton: View {
+    let add: () -> Void
+    var body: some View {
+        Button(action:add) {
+            Image(systemName:"plus").font(.title2.weight(.semibold)).foregroundStyle(.white)
+                .frame(width:56,height:56).background(Color.pine,in:Circle())
+                .shadow(color:Color.pine.opacity(0.25),radius:9,y:4)
+        }.padding(.trailing,22).padding(.bottom,14).accessibilityLabel("添加事项")
+    }
+}
+
+struct SyncFootnote: View {
+    @EnvironmentObject var store: Workspace
+    var body: some View {
+        Label(store.status,systemImage:store.pending ? "icloud.and.arrow.up" : "arrow.triangle.2.circlepath")
+            .font(.caption).foregroundStyle(.secondary)
+    }
+}
+
+struct TodayCard: View {
+    @EnvironmentObject var store: Workspace
+    let count:Int
+    var body: some View {
+        let done=store.board.tasks.filter{$0.done && $0.completed==Dates.key()}.count
+        let total=count+done
+        HStack(spacing:18) {
+            VStack(alignment:.leading,spacing:10) {
+                Text(Dates.formatter("M月d日  EEEE").string(from:Date())).font(.subheadline)
+                Text("\(count) 项待办").font(.system(.title,design:.rounded,weight:.bold))
+                Text(store.status).font(.caption).opacity(0.86)
+            }
+            Spacer()
+            ZStack {
+                Circle().stroke(.white.opacity(0.2),lineWidth:6)
+                Circle().trim(from:0,to:total==0 ? 0 : CGFloat(done)/CGFloat(total))
+                    .stroke(Color(red:0.78,green:0.91,blue:0.68),style:StrokeStyle(lineWidth:6,lineCap:.round)).rotationEffect(.degrees(-90))
+                VStack(spacing:1) {
+                    Text("\(done)").font(.title2.bold())
+                    Text("今日完成").font(.caption2)
+                }
+            }.frame(width:86,height:86)
+        }.padding(22).foregroundStyle(.white)
+        .background(LinearGradient(colors:[Color(red:0.13,green:0.31,blue:0.25),.pine],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:20))
+    }
+}
+
+struct TaskRow: View {
+    @EnvironmentObject var store: Workspace
+    let item: ActionItem
+    var showDepth=false
+    var body: some View {
+        HStack(alignment:.top,spacing:10) {
+            Button {
+                store.perform("toggle",item)
+            } label: {
+                Image(systemName:item.done ? "checkmark.circle.fill" : "circle")
+                    .font(.title2).foregroundStyle(item.done ? Color.pine : item.deadline.isEmpty ? .sage : .orange)
+                    .frame(width:36,height:44)
+            }.accessibilityLabel(item.done ? "重新打开" : "完成").disabled(item.dropped)
+            Button { store.editor = .task(item) } label: {
+                VStack(alignment:.leading,spacing:6) {
+                    HStack(alignment:.firstTextBaseline) {
+                        Text(item.title).font(.body).strikethrough(item.done).multilineTextAlignment(.leading)
+                        Spacer(minLength:0)
+                        if !item.unit.isEmpty { Image(systemName:"repeat").font(.caption).foregroundStyle(.secondary) }
+                        if item.flagged { Image(systemName:"flag.fill").foregroundStyle(.orange).font(.caption) }
+                    }
+                    Text(([store.board.project(item.project)] + item.labels.map{"#"+$0} + (item.estimate>0 ? ["\(item.estimate) 分钟"] : [])).joined(separator:"  ·  "))
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    if !item.deadline.isEmpty {
+                        Text("截止 " + Dates.short(item.deadline)).font(.caption)
+                            .foregroundStyle(String(item.deadline.prefix(10)) < Dates.key() ? Color.red : Color.orange)
+                    } else if !item.plan.isEmpty {
+                        Text("计划 " + Dates.short(item.plan)).font(.caption).foregroundStyle(.secondary)
+                    }
+                }.padding(.vertical,7).contentShape(Rectangle())
+            }
+        }.buttonStyle(.plain).padding(.leading,showDepth ? CGFloat(min(item.depth,4)*12) : 0)
+        .swipeActions(edge:.leading) {
+            Button(item.marked ? "取消标记" : "标记",systemImage:"flag"){store.perform("flag",item)}.tint(.orange)
+        }
+        .swipeActions(edge:.trailing,allowsFullSwipe:false) {
+            Button("明天",systemImage:"sunrise"){store.perform("plan",item,date:Dates.key(Dates.shift(Date(),1)))}.tint(.indigo)
+            Button("今天",systemImage:"sun.max"){store.perform("plan",item,date:Dates.key())}.tint(.pine)
+        }
+        .contextMenu {
+            Button("添加子任务",systemImage:"plus"){store.editor = .newTask(project:item.project,parent:item.id)}
+            Button("编辑",systemImage:"pencil"){store.editor = .task(item)}
+        }
+    }
+}
