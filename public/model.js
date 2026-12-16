@@ -31,6 +31,12 @@ export function updateFolder(db,id,parent,name) {
   if(parent&&folderIds(db,id).has(parent)) throw Error('不能移入自身或子文件夹');
   Object.assign(folder,{name:nextName,parent});
 }
+export function removeProject(db,id){
+  if(!id||!db.projects.some(project=>project.id===id))return;
+  db.projects=db.projects.filter(project=>project.id!==id);
+  // Keep task ids, parent relationships and attachments intact.
+  for(const task of db.tasks)if(task.project===id)task.project='';
+}
 export function removeFolder(db,id){const f=db.folders.find(f=>f.id===id);if(!f)return;for(const c of db.folders)if(c.parent===id)c.parent=f.parent||'';for(const p of db.projects)if(p.folder===id)p.folder=f.parent||'';db.folders=db.folders.filter(f=>f.id!==id)}
 function strings(values){return [...new Set((Array.isArray(values)?values:[]).filter(v=>typeof v==='string'&&v.trim()).map(v=>v.trim()))]}
 export function normalize(raw){

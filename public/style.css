@@ -62,3 +62,21 @@
   .folder-row>.nav-item,.folder-toggle {min-height:44px}
   #editor:has(#folder-error) .dialog-actions button {min-height:44px}
 }
+
+.workspace-tools .delete-library-action,#context-menu .delete-library-action,#editor .danger {
+  color:#a44335; font-size:12px;
+}
+.workspace-tools .delete-library-action {min-height:30px;border-color:#e7d4cd}
+.workspace-tools .delete-library-action:hover,#context-menu .delete-library-action:hover,#editor .danger:hover {
+  background:#f8ebe5; color:#8e3226;
+}
+#delete-library {max-width:420px}
+.delete-content {padding:26px 24px;overflow-wrap:anywhere}
+#delete-title {font-size:18px;line-height:1.5}
+#delete-impact,#delete-error:not(:empty) {margin-top:12px;color:#5f6f66;font-size:14px;line-height:1.8}
+#delete-error:not(:empty) {color:#a44335}
+#delete-library button {font-size:14px;min-height:38px;padding:8px 16px}
+#delete-confirm {background:#a44335;color:#fff}
+@media (pointer:coarse),(max-width:760px) {
+ .workspace-tools .delete-library-action,#delete-library button,#editor .danger {min-height:44px;font-size:13px}
+}
