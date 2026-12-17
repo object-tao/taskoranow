@@ -1,8 +1,17 @@
 {
   "name": "序事 · TaskoraNow",
-  "short_name": "TaskoraNow",
+  "short_name": "序事",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f6f7fb",
-  "theme_color": "#1a2755"
+  "theme_color": "#1a2755",
+  "lang": "zh-CN",
+  "scope": "/",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png"
+    }
+  ]
 }

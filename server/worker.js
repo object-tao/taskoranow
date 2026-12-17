@@ -5,13 +5,15 @@ const json=(value,status=200)=>Response.json(value,{status,headers:{'cache-contr
 const empty=()=>normalize({schemaVersion:3,tasks:[],projects:[]});
 export async function handleAPI(request,env){
  const url=new URL(request.url),path=url.pathname;
+ // Each site uses host-only cookies and accepts writes only from its own origin.
+ if(url.origin!==env.APP_ORIGIN && url.origin!==env.MOBILE_ORIGIN)return json({error:'站点未配置'},403);
  if(path==='/api/health')return json({ready:!!(env.DB&&env.BETTER_AUTH_SECRET),version:3});
  if(!env.DB||!env.BETTER_AUTH_SECRET)return json({error:'账户服务尚未配置'},503);
  if(!['GET','HEAD'].includes(request.method)){
-   if(request.headers.get('origin')!==env.APP_ORIGIN)return json({error:'请求来源不正确'},403);
+   if(request.headers.get('origin')!==url.origin)return json({error:'请求来源不正确'},403);
    if(Number(request.headers.get('content-length')||0)>MAX_STATE*2)return json({error:'请求内容过大'},413);
  }
- const auth=createAuth(env);
+ const auth=createAuth(env,url.origin);
  if(path.startsWith('/api/auth/'))return auth.handler(request);
  const session=await auth.api.getSession({headers:request.headers});if(!session)return json({error:'请先登录'},401);const owner=session.user.id;if(request.headers.get('x-workspace-owner')&&request.headers.get('x-workspace-owner')!==owner)return json({error:'账户已切换，请刷新页面'},403);
  if(path==='/api/state'){

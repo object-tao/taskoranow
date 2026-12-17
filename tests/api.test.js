@@ -9,7 +9,7 @@ import {localD1} from '../server/local-db.js';
 import {handleAPI} from '../server/worker.js';
 const origin='http://127.0.0.1:4173';
 async function fixture(){const sql=new DatabaseSync(':memory:');sql.exec('PRAGMA foreign_keys=ON');const env={DB:localD1(sql),AUTH_DB:sql,APP_ORIGIN:origin,BETTER_AUTH_SECRET:randomBytes(48).toString('hex')};await(await getMigrations(createAuth(env).options)).runMigrations();sql.exec(readFileSync('migrations/0002_workspace.sql','utf8').replace(/^\uFEFF/,''));return {sql,env};}
-function request(env,path,options={}){return handleAPI(new Request(origin+path,{...options,headers:{origin,'content-type':'application/json','x-forwarded-for':options.ip||'127.0.0.1',...options.headers}}),env)}
+function request(env,path,options={},site=env.APP_ORIGIN){return handleAPI(new Request(site+path,{...options,headers:{origin:site,'content-type':'application/json','x-forwarded-for':options.ip||'127.0.0.1',...options.headers}}),env)}
 async function register(env,email){const password=randomBytes(18).toString('base64url');const r=await request(env,'/api/auth/sign-up/email',{method:'POST',body:JSON.stringify({name:'测试账户',email,password})});assert.equal(r.status,200,await r.clone().text());return {cookie:r.headers.getSetCookie().map(c=>c.split(';')[0]).join('; '),password,user:(await r.json()).user};}
 const state=title=>({schemaVersion:3,tasks:[{id:'a',title}],projects:[]});
 test('注册、哈希密码、会话、账户隔离、版本冲突、云端快照',async()=>{const {sql,env}=await fixture();try{const a=await register(env,'first@example.test'),b=await register(env,'second@example.test');const hash=sql.prepare('SELECT password FROM account WHERE userId=?').get(a.user.id).password;assert.notEqual(hash,a.password);assert.ok(hash.length>40);
@@ -52,4 +52,45 @@ test('未登录、退出和会话过期都禁止访问工作台数据',async()=>
   sql.prepare('UPDATE session SET expiresAt=? WHERE userId=?').run(1,other.user.id);
   await assertLocked(other.cookie);
  }finally{sql.close()}
+});
+
+test('主站和手机站分别登录，共用项目与任务，拒绝跨站写入', async () => {
+  const {sql,env}=await fixture();
+  try {
+    env.APP_ORIGIN='https://taskoranow.com';
+    env.MOBILE_ORIGIN='https://app.taskoranow.com';
+    const email='mobile-test@example.test';
+    const desktop=await register(env,email);
+    const owner=desktop.user.id;
+    const write=(cookie,revision,data)=>({
+      method:'PUT',headers:{cookie},body:JSON.stringify({owner,revision,data})
+    });
+    const initial=state('电脑安排的任务');
+    initial.projects.push({id:'p',name:'工作'});
+    initial.tasks[0].project='p';
+    initial.tasks[0].planned='2026-12-17';
+    assert.equal((await request(env,'/api/state',write(desktop.cookie,0,initial))).status,200);
+    const mobile=(path,options={})=>request(env,path,options,env.MOBILE_ORIGIN);
+    assert.equal((await mobile('/api/state')).status,401);
+    const signIn=await mobile('/api/auth/sign-in/email',{
+      method:'POST',body:JSON.stringify({email,password:desktop.password})
+    });
+    assert.equal(signIn.status,200);
+    assert.equal((await signIn.json()).user.id,owner);
+    const cookies=signIn.headers.getSetCookie();
+    assert.ok(cookies.length);
+    for (const cookie of cookies) assert.doesNotMatch(cookie,/;\s*Domain=/i);
+    const cookie=cookies.map(c=>c.split(';')[0]).join('; ');
+    const current=await (await mobile('/api/state',{headers:{cookie}})).json();
+    assert.equal(current.data.tasks[0].title,'电脑安排的任务');
+    assert.equal(current.data.projects[0].name,'工作');
+    current.data.tasks[0].done=true;
+    const update=write(cookie,current.revision,current.data);
+    assert.equal((await mobile('/api/state',{...update,headers:{cookie,origin:env.APP_ORIGIN}})).status,403);
+    assert.equal((await request(env,'/api/state',update,'https://unknown.taskoranow.com')).status,403);
+    assert.equal((await mobile('/api/state',update)).status,200);
+    const desktopState=await (await request(env,'/api/state',{headers:{cookie:desktop.cookie}})).json();
+    assert.equal(desktopState.data.tasks[0].done,true);
+    assert.equal(desktopState.revision,2);
+  } finally { sql.close(); }
 });

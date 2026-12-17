@@ -1,0 +1,134 @@
+/* The mobile host keeps a single, touch-sized column, including in landscape. */
+.mobile {
+  --phone:580px;
+  --safe:env(safe-area-inset-bottom,0px);
+  --top:env(safe-area-inset-top,0px);
+  --dock:calc(64px + var(--safe));
+  -webkit-text-size-adjust:100%;
+}
+.mobile body {background:var(--sidebar);overflow:hidden}
+.mobile button,.mobile label {touch-action:manipulation}
+.mobile #auth-page {padding-block:calc(28px + var(--top)) calc(28px + var(--safe))}
+.mobile .auth-layout {display:block;max-width:420px}
+.mobile .auth-intro {display:none}
+.mobile .auth-mobile-brand {display:flex;gap:12px;align-items:center;justify-content:center;margin-bottom:28px}
+.mobile #auth-page input {font-size:16px}
+.mobile .app-shell {display:block;width:min(100%,var(--phone));height:100dvh;margin:auto;box-shadow:0 0 60px #1a27550a}
+.mobile .task-panel {
+  height:100dvh;overflow:auto;overscroll-behavior:contain;background:var(--paper);
+  padding:var(--top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  scroll-padding-bottom:calc(var(--dock) + 68px);
+}
+.mobile .task-panel>* {flex-shrink:0}
+.mobile :is(#inspector-empty,#capture,.workspace-footer,.list-summary,#eyebrow,#undo:disabled) {display:none}
+.mobile .sidebar {
+  position:fixed;inset:0 auto 0 0;z-index:8;height:100dvh;width:min(88vw,355px);
+  padding-top:calc(20px + var(--top));padding-bottom:calc(12px + var(--safe));
+  padding-left:calc(14px + env(safe-area-inset-left));transform:translateX(-102%);visibility:hidden;
+}
+.mobile .sidebar.open {visibility:visible;transform:none;box-shadow:14px 0 48px #1a275525}
+.mobile body:has(#sidebar.open) #nav-scrim {display:block;position:fixed;inset:0;background:#1a275540;z-index:7;width:100%;height:100dvh}
+.mobile .sidebar :is(.nav-item,.folder-edit,.folder-toggle,.icon-button,.section-heading button) {min-height:44px;font-size:15px}
+.mobile .sidebar .sidebar-scroll {overscroll-behavior:contain}
+.mobile .account-actions button {min-height:38px;font-size:14px}
+.mobile .task-header {display:grid;grid-template-columns:1fr auto;align-items:center;padding:10px 12px 14px;gap:6px}
+.mobile #menu,.mobile .header-actions button,.mobile #phone-perspectives h2 button {
+  display:grid;place-items:center;width:44px;height:44px;margin:0;color:var(--brand);border-radius:50%;font-size:22px;
+}
+.mobile .task-header svg {width:22px;height:22px}
+.mobile .header-actions {gap:2px}
+.mobile .header-actions [aria-expanded=true] {background:var(--brand-soft)}
+.mobile .header-title {grid-area:2/1/3/-1;display:flex;flex-direction:column;padding:0 8px;min-width:0}
+.mobile #title {order:-1;font:700 32px/1.3 'Songti SC',STSong,serif;overflow-wrap:anywhere;margin:0 0 6px;color:var(--ink)}
+.mobile .eyebrow {display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0;font-size:13px;letter-spacing:0}
+.mobile #date {flex:none}
+.mobile #sync-status {display:block;color:var(--muted);font-size:12px;padding:5px 0;text-align:right;overflow-wrap:anywhere}
+.mobile .progress-card {margin:0 20px 10px;gap:12px;padding:14px;border-radius:13px}
+.mobile .progress-copy,.mobile .progress-percent {font-size:13px}
+.mobile .progress-number {font-size:20px}
+.mobile .progress-track {height:5px}
+.mobile .search-box {margin:0 20px 16px;height:46px}
+.mobile .search-box input {font-size:16px;min-width:0;flex:1}
+.mobile .search-box button {color:var(--brand);white-space:nowrap;height:44px}
+.mobile .list-toolbar {padding:0 20px;flex-wrap:wrap;gap:4px}
+.mobile .list-toolbar>div {gap:22px}
+.mobile .list-toolbar button {font-size:15px;min-height:46px;padding:0}
+.mobile .list-toolbar .filter-active:after {bottom:0}
+.mobile .list-toolbar>div+div {gap:14px}
+.mobile .list-toolbar>div+div button {font-size:13px}
+.mobile .task-panel:not(.show-options,.selecting) .list-toolbar>div+div,
+.mobile .task-panel:not(.show-options) #tools>select {display:none}
+.mobile #tools {padding:0 18px;margin:0;gap:6px;flex-wrap:wrap}
+.mobile #tools>* {margin-top:10px;min-height:38px;font-size:13px}
+.mobile .task-list {padding:8px 18px calc(86px + var(--dock));margin:0;overflow:visible}
+.mobile .group-heading {margin:16px 2px 4px;color:var(--muted);font-size:14px;font-weight:600}
+.mobile .group-heading>button:first-child {font-size:15px;min-height:38px}
+.mobile .group-heading .nav-count {font-size:13px}
+.mobile .task {
+  display:flex;align-items:flex-start;gap:0;min-height:74px;padding:14px 0;
+  margin-left:min(calc(var(--depth)*12px),14%);border-bottom:1px solid var(--line);
+}
+.mobile .complete-target {display:grid;place-items:center;flex:none;width:44px;height:44px;margin:-9px 0 0 -9px;cursor:pointer}
+.mobile .task input[type=checkbox] {width:22px;height:22px;margin:0;border-color:var(--brand-secondary);border-width:1.6px}
+.mobile .task input:checked:after {font-size:14px;line-height:19px}
+.mobile .task .bulk-pick {margin:2px 12px 0 0!important}
+.mobile .task-body {display:block;min-width:0;flex:1}
+.mobile .task-title {font-size:17px;font-weight:550;line-height:1.5;padding:0;overflow-wrap:anywhere;color:var(--ink)}
+.mobile .task-meta {font-size:13px;gap:4px 7px;line-height:1.55;margin-top:4px;overflow-wrap:anywhere}
+.mobile .task-meta:empty {display:none}
+.mobile .task-meta .task-due {font-size:13px;white-space:normal}
+.mobile .task-tags {margin:6px 0 0;justify-content:start}
+.mobile .task-tags .tag {font-size:12px;padding:3px 8px}
+.mobile .task :is(.flag,.row-add) {height:44px;width:36px;display:grid;place-items:center;margin-top:-9px;opacity:1}
+.mobile .task .flag svg {width:19px;height:19px}
+.mobile .task .row-add {font-size:18px;margin-right:-8px;color:var(--muted)}
+.mobile .forecast-view {padding:0 16px 10px}
+.mobile .forecast-footer {gap:8px;flex-wrap:wrap}
+.mobile .forecast-footer button,.mobile .forecast-toolbar button {min-height:36px;font-size:13px}
+.mobile .calendar-card .event-count {display:none}
+.mobile .calendar-card .day-number {font-size:14px}
+.mobile #phone-tabs {
+  position:fixed;bottom:0;left:50%;transform:translateX(-50%);z-index:4;display:flex;
+  width:min(100%,var(--phone));height:var(--dock);background:#fffffff5;border-top:1px solid var(--line);
+  padding:4px env(safe-area-inset-right) var(--safe) env(safe-area-inset-left);backdrop-filter:blur(18px);
+}
+.mobile #phone-tabs button {flex:1;display:grid;justify-items:center;align-content:center;gap:4px;color:var(--muted);font-size:12px}
+.mobile #phone-tabs svg {width:23px;height:23px}
+.mobile #phone-tabs [aria-current] {color:var(--brand);font-weight:700}
+.mobile #phone-tabs [aria-current] svg {stroke-width:2.2;fill:var(--brand-selected,#dce4f5)}
+.mobile #add {
+  position:fixed;z-index:3;bottom:calc(var(--dock) + 15px);
+  right:calc(max(0px,(100vw - var(--phone))/2) + 18px + env(safe-area-inset-right));
+  display:grid;place-items:center;width:54px;height:54px;padding:0;border-radius:17px;
+  box-shadow:0 7px 20px #1a275535;
+}
+.mobile #add svg {width:30px;height:30px}
+.mobile #toast {bottom:calc(var(--dock) + 10px);max-width:80vw}
+.mobile #toast:not(.show) {visibility:hidden}
+.mobile dialog::backdrop {background:#13204a4a}
+.mobile dialog[open] {max-width:min(96vw,var(--phone));max-height:calc(100dvh - var(--top) - var(--safe) - 16px)}
+.mobile #phone-perspectives {width:min(100%,var(--phone));padding:16px 20px calc(12px + var(--safe));margin:auto auto 0;border-radius:24px 24px 0 0;overflow:auto}
+.mobile #phone-perspectives h2 {display:flex;align-items:center;justify-content:space-between;color:var(--brand);margin-bottom:8px}
+.mobile #phone-perspectives>button {font-size:16px;width:100%;min-height:46px}
+.mobile #editor.inspector-editor[open] {inset:auto 0 0;margin:auto;width:100%;max-width:var(--phone);height:calc(100dvh - var(--top) - 10px);max-height:none;border-radius:20px 20px 0 0;border:0}
+.mobile #edit-form {max-height:calc(100dvh - var(--top) - var(--safe) - 20px)}
+.mobile .inspector-editor #edit-form {max-height:none;padding-bottom:var(--safe)}
+.mobile #fields {padding:14px 18px;min-height:0;grid-template-columns:minmax(0,1fr)}
+.mobile #fields .field {font-size:14px;min-width:0}
+.mobile #fields .field :is(input,textarea,select) {min-width:0;font-size:16px}
+.mobile #fields .field.date-field {grid-template-columns:62px minmax(0,1fr)}
+.mobile #fields .field>span {font-size:13px}
+.mobile #fields .date-pair {display:grid;grid-template-columns:minmax(135px,1fr) 104px}
+.mobile #fields .date-pair input {width:100%;min-height:40px}
+.mobile .task-meta>span+span:before {content:none}
+.mobile .task-meta {column-gap:12px}
+.mobile .group-heading:has(button) {display:flex}
+.mobile .group-heading .tiny {font-size:13px;min-height:44px}
+.mobile .dialog-actions button,.mobile .dialog-head button {min-height:44px;font-size:15px}
+.mobile #close {font-size:24px;width:44px}
+@media(max-width:388px) {
+  .mobile .task-list {padding-inline:12px}
+  .mobile .progress-card {margin-inline:14px;gap:8px}
+  .mobile .eyebrow {font-size:12px}
+  .mobile #fields .field.date-field {display:block}
+}

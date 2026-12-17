@@ -1,4 +1,10 @@
 const $ = selector => document.querySelector(selector);
+const mobile = location.hostname === 'app.taskoranow.com' ||
+  (['127.0.0.1', 'localhost'].includes(location.hostname) && new URLSearchParams(location.search).has('mobile'));
+if (mobile) {
+  document.documentElement.classList.add('mobile');
+  document.querySelector('meta[name="viewport"]').content += ',viewport-fit=cover';
+}
 const form = $('#auth-form');
 const error = $('#auth-error');
 const retry = $('#auth-retry');

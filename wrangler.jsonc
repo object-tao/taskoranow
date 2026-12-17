@@ -22,11 +22,16 @@
     }
   ],
   "vars": {
-    "APP_ORIGIN": "https://taskoranow.com"
+    "APP_ORIGIN": "https://taskoranow.com",
+    "MOBILE_ORIGIN": "https://app.taskoranow.com"
   },
   "routes": [
     {
       "pattern": "taskoranow.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "app.taskoranow.com",
       "custom_domain": true
     }
   ]

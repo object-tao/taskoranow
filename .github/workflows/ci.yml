@@ -38,6 +38,9 @@ jobs:
       - run: npm ci
       - run: npm run db:migrate
       - run: npm run deploy
-      - name: Verify deployed API
+      - name: Verify desktop and mobile sites
         run: |
-          node --input-type=module -e "const r=await fetch('https://taskoranow.com/api/health?deploy='+Date.now());if(!r.ok||!(await r.json()).ready)process.exit(1)"
+          for host in taskoranow.com app.taskoranow.com; do
+            curl --retry 8 --retry-delay 8 --retry-all-errors --max-time 12 -fsS "https://$host/api/health?deploy=$GITHUB_SHA" | grep -q '"ready":true'
+            curl --retry 3 --retry-all-errors --max-time 12 -fsS "https://$host/" | grep 'id="auth-form"' >/dev/null
+          done
