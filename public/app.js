@@ -156,7 +156,32 @@ function field(label,name,type='text',value='',options){const wrap=node('label',
 const collection = kind => ({task:'tasks',project:'projects',folder:'folders',perspective:'perspectives',tag:'tags'}[kind]);
 const statuses=[['active','进行中'],['hold','暂停'],['completed','已完成'],['dropped','已放弃']];
 function repeatFields(f,item){f.append(field('重复','repeatUnit','',item.repeat?.unit||'',[['','不重复'],['day','天'],['weekday','工作日'],['week','周'],['month','月']]),field('每隔多少个周期','interval','number',item.repeat?.interval||1),field('重复依据','repeatFrom','',item.repeat?.from||'schedule',[['schedule','原计划日期'],['completion','完成日期']]));f.querySelector('[name=interval]').min=1;}
-function dateFields(f,item){for(const [name,label]of [['planned','计划执行'],['defer','推迟至'],['due','截止']]){const wrap=field(label,name,'date',dateDay(item[name]));wrap.classList.add('date-field');const date=wrap.querySelector('input'),pair=node('div',undefined,'date-pair'),time=node('input');time.type='time';time.name=name+'Time';time.value=item[name]?.slice(11)||'';time.setAttribute('aria-label',label+'时间（可选）');if(name==='due'){const decorate=()=>date.classList.toggle('has-date',!!date.value);date.addEventListener('input',decorate);decorate()}date.remove();pair.append(date,time);wrap.append(pair);f.append(wrap);}}
+function dateFields(f,item) {
+  for(const [name,label] of [['planned','计划执行'],['defer','推迟至'],['due','截止']]) {
+    const wrap=node('div',undefined,'field date-field');
+    const pair=node('div',undefined,'date-pair');
+    wrap.append(node('span',label),pair);
+    for(const type of ['date','time']) {
+      const input=node('input');
+      input.type=type;
+      input.name=type==='date'?name:name+'Time';
+      input.value=type==='date'?dateDay(item[name]):item[name]?.slice(11)||'';
+      input.setAttribute('aria-label',label+(type==='date'?'日期':'时间（可选）'));
+      const slot=node('label',undefined,'date-slot');
+      slot.append(input);
+      pair.append(slot);
+      const decorate=()=>{
+        if(input.value)delete slot.dataset.empty;
+        else slot.dataset.empty=type==='date'?'选择日期':'时间（可选）';
+        if(input.name==='due')input.classList.toggle('has-date',!!input.value);
+      };
+      input.addEventListener('input',decorate);
+      input.addEventListener('change',decorate);
+      decorate();
+    }
+    f.append(wrap);
+  }
+}
 function edit(kind,id='',parent=''){
  if($('#editor').open){if(dirty&&!confirm('放弃尚未保存的修改？'))return;$('#editor').close()}dirty=false;editing={kind,id,parent};
  const item=id?db[collection(kind)].find(t=>t.id===id):{};if(!item)return;
@@ -168,7 +193,21 @@ function edit(kind,id='',parent=''){
   f.append(field('标题','title','text',item.title),field('备注','note','textarea',item.note),field('项目','project','',item.project??inherited?.project??(view==='projects'?selected:''),projects),field('父任务','parent','',item.parent||parent,[['','无（顶层事项）'],...db.tasks.filter(t=>!excluded.has(t.id)&&!t.done).map(t=>[t.id,t.title])]),field('标签','tags','text',item.tags?.join(', ')));
   dateFields(f,{...item,planned:item.planned??(!id&&view==='today'?day():'')});
   f.append(field('预计用时（分钟）','estimate','number',item.estimate||''),field('重要标记','flagged','checkbox',item.flagged??view==='flagged'),field('子任务执行方式','mode','',item.mode||'parallel',[['parallel','并行'],['sequential','顺序']]),field('状态','status','',item.done?'completed':item.status||'active',[['active','进行中'],['completed','已完成'],['dropped','已放弃']]),field('子任务结束后自动完成','autoComplete','checkbox',item.autoComplete));repeatFields(f,item);
-  f.querySelector('[name=estimate]').min=0;f.querySelector('[name=tags]').placeholder='用逗号分隔，可直接创建新标签';
+  f.querySelector('[name=estimate]').min=0;
+  f.querySelector('[name=tags]').placeholder=mobile?'用逗号分隔':'用逗号分隔，可直接创建新标签';
+  if(mobile) {
+    f.querySelector('[name=title]').placeholder='要完成什么？';
+    const unit=f.querySelector('[name=repeatUnit]');
+    unit.closest('.field').before(f.querySelector('[name=note]').closest('.field'));
+    const updateRepeat=()=>{
+      for(const input of f.querySelectorAll('[name=interval],[name=repeatFrom]')) {
+        input.disabled=!unit.value;
+        input.closest('.field').hidden=input.disabled;
+      }
+    };
+    unit.addEventListener('change',updateRepeat);
+    updateRepeat();
+  }
   const projectInput=f.querySelector('[name=project]'),parentInput=f.querySelector('[name=parent]');function syncParents(){for(const o of parentInput.options)if(o.value){const t=db.tasks.find(t=>t.id===o.value);o.disabled=(t.project||'')!==projectInput.value}if(parentInput.selectedOptions[0]?.disabled)parentInput.value=''}projectInput.onchange=syncParents;syncParents();
   if(id){const e=effective(db,item);const inherited=node('p','上级继承：'+[e.flagged&&!item.flagged?'标记':'',e.due!==item.due&&e.due?'截止 '+e.due:'',e.defer!==item.defer&&e.defer?'推迟 '+e.defer:'',e.tags.filter(t=>!item.tags.includes(t)).join('、')].filter(Boolean).join(' · '),'inherited-summary');if(inherited.textContent!=='上级继承：')f.append(inherited);}
  }else if(kind==='project'){

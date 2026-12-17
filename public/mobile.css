@@ -110,16 +110,69 @@
 .mobile #phone-perspectives {width:min(100%,var(--phone));padding:16px 20px calc(12px + var(--safe));margin:auto auto 0;border-radius:24px 24px 0 0;overflow:auto}
 .mobile #phone-perspectives h2 {display:flex;align-items:center;justify-content:space-between;color:var(--brand);margin-bottom:8px}
 .mobile #phone-perspectives>button {font-size:16px;width:100%;min-height:46px}
-.mobile #editor.inspector-editor[open] {inset:auto 0 0;margin:auto;width:100%;max-width:var(--phone);height:calc(100dvh - var(--top) - 10px);max-height:none;border-radius:20px 20px 0 0;border:0}
+.mobile #editor.inspector-editor[open] {inset:auto 0 0;margin:auto;width:100%;max-width:var(--phone);height:calc(100dvh - var(--top) - 10px);max-height:none;overflow:hidden;border-radius:20px 20px 0 0;border:0}
 .mobile #edit-form {max-height:calc(100dvh - var(--top) - var(--safe) - 20px)}
-.mobile .inspector-editor #edit-form {max-height:none;padding-bottom:var(--safe)}
 .mobile #fields {padding:14px 18px;min-height:0;grid-template-columns:minmax(0,1fr)}
 .mobile #fields .field {font-size:14px;min-width:0}
 .mobile #fields .field :is(input,textarea,select) {min-width:0;font-size:16px}
-.mobile #fields .field.date-field {grid-template-columns:62px minmax(0,1fr)}
 .mobile #fields .field>span {font-size:13px}
 .mobile #fields .date-pair {display:grid;grid-template-columns:minmax(135px,1fr) 104px}
 .mobile #fields .date-pair input {width:100%;min-height:40px}
+/* The body scrolls between the sheet header and the fixed actions. */
+.mobile .inspector-editor #edit-form {
+  max-height:none;padding:0 env(safe-area-inset-right) var(--safe) env(safe-area-inset-left);
+}
+.mobile .inspector-editor .dialog-head h2 {font-size:16px;letter-spacing:0;color:var(--ink)}
+.mobile .inspector-editor .dialog-actions {padding:10px 18px}
+.mobile .inspector-editor .dialog-actions button {padding-inline:16px}
+.mobile .inspector-editor #fields {
+  gap:12px;padding:18px;overscroll-behavior:contain;scroll-padding-block:14px;
+}
+.mobile .inspector-editor #fields .field {
+  grid-template-columns:8em minmax(0,1fr);min-height:44px;gap:10px;
+}
+.mobile .inspector-editor #fields .field>span {font-size:14px;line-height:1.45;color:var(--muted)}
+.mobile .inspector-editor #fields .field :where(input:not([type=checkbox],[name=title]),select,textarea) {
+  border:1px solid var(--line);border-radius:10px;background:var(--paper);
+  min-height:44px;padding:8px 10px;color:var(--ink);
+}
+.mobile .inspector-editor #fields .field input.has-date {
+  color:var(--accent-ink);background:var(--accent-soft);border-color:var(--accent-line);
+}
+.mobile .inspector-editor #fields .field:has([name=title]) {margin:0;padding-bottom:12px}
+.mobile .inspector-editor #fields [name=title] {height:44px;line-height:1.4}
+.mobile .inspector-editor #fields .field:has([name=estimate]) {padding:0;border:0}
+.mobile .inspector-editor #fields .field:has([type=checkbox]) {
+  grid-template-columns:minmax(0,1fr) auto;
+}
+.mobile .inspector-editor #fields input[type=checkbox] {width:22px;height:22px;margin:0 2px 0 0}
+.mobile .inspector-editor #fields .field:has([name=note]) {
+  align-items:stretch;padding:14px 0;margin:0;gap:8px;
+}
+.mobile .inspector-editor #fields .field textarea {min-height:108px;line-height:1.5}
+.mobile .inspector-editor #fields .field.date-field {display:flex;align-items:stretch;gap:6px}
+.mobile .inspector-editor #fields .date-pair {
+  grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:10px;
+}
+.mobile .inspector-editor #fields .date-pair input {height:44px;max-width:100%;padding-inline:6px}
+.mobile .date-slot {display:block;position:relative;min-width:0}
+.mobile .date-slot[data-empty]:not(:focus-within)::after {
+  content:attr(data-empty);position:absolute;inset:2px;display:grid;place-items:center;
+  border-radius:9px;background:var(--paper);color:var(--faint);font-size:14px;pointer-events:none;
+}
+.mobile .inspector-editor #attachment-section {padding:8px 18px}
+.mobile .inspector-editor .attachment-heading,.mobile .inspector-editor #attachment-list {font-size:13px}
+.mobile .inspector-editor #attachment-list {max-height:min(100px,12dvh)}
+@media(max-width:360px) {
+  .mobile .inspector-editor #fields {padding:14px}
+  .mobile .inspector-editor #fields .date-pair {gap:6px}
+  .mobile .inspector-editor #fields .date-pair input {padding-inline:2px}
+}
+@media(max-height:480px) {
+  .mobile .inspector-editor .dialog-head {min-height:44px;height:44px}
+  .mobile .inspector-editor .dialog-actions {padding-block:4px}
+}
+
 .mobile .task-meta>span+span:before {content:none}
 .mobile .task-meta {column-gap:12px}
 .mobile .group-heading:has(button) {display:flex}
@@ -130,5 +183,4 @@
   .mobile .task-list {padding-inline:12px}
   .mobile .progress-card {margin-inline:14px;gap:8px}
   .mobile .eyebrow {font-size:12px}
-  .mobile #fields .field.date-field {display:block}
 }
