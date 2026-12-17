@@ -55,7 +55,9 @@ struct ActionList: View {
                 VStack(spacing:10) {
                     if scope == .today { TodayCard(count:all.count) }
                     FilterBar(availableOnly:$availableOnly)
-                }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                }
+                .listRowInsets(EdgeInsets(top:12,leading:14,bottom:12,trailing:14))
+                .listRowBackground(Color.clear)
             }
             if !late.isEmpty {
                 Section { ForEach(late) { TaskRow(item:$0) } } header: { Text("已逾期 · \(late.count)").foregroundStyle(Color.signal) }

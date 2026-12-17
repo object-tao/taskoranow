@@ -66,7 +66,7 @@ struct Login: View {
                         }
                         VStack(alignment:.leading,spacing:8) {
                             Text("邮箱").font(.subheadline.weight(.medium)).foregroundStyle(Color.muted)
-                            TextField("name@example.com",text:$email)
+                            TextField("输入邮箱地址",text:$email)
                                 .textContentType(.username).keyboardType(.emailAddress)
                                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                                 .focused($focus,equals:.email).submitLabel(.next)
