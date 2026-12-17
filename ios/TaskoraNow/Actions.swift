@@ -50,18 +50,15 @@ struct ActionList: View {
         let lateIDs = Set(late.map(\.id))
         let other = rows.filter { !lateIDs.contains($0.id) }
         List {
-            if scope == .today { TodayCard(count:all.count).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
             if scope == .forecast { dateStrip }
             if scope != .done {
-                Section {
-                    Picker("任务显示",selection:$availableOnly) {
-                        Text("全部待办").tag(false)
-                        Text("可执行").tag(true)
-                    }.pickerStyle(.segmented)
+                VStack(spacing:10) {
+                    if scope == .today { TodayCard(count:all.count) }
+                    FilterBar(availableOnly:$availableOnly)
                 }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             }
             if !late.isEmpty {
-                Section { ForEach(late) { TaskRow(item:$0) } } header: { Text("已逾期 · \(late.count)").foregroundStyle(.red) }
+                Section { ForEach(late) { TaskRow(item:$0) } } header: { Text("已逾期 · \(late.count)").foregroundStyle(Color.signal) }
             }
             if !other.isEmpty {
                 Section {
@@ -77,6 +74,8 @@ struct ActionList: View {
             }
             if scope != .today { SyncFootnote().listRowBackground(Color.clear) }
         }
+        .listSectionSpacing(14)
+        .scrollContentBackground(.hidden).background(Color.sheetPaper)
         .refreshable { await store.sync() }
         .safeAreaInset(edge:.bottom) { Color.clear.frame(height:56).allowsHitTesting(false) }
         .overlay(alignment:.bottomTrailing) {
@@ -122,7 +121,7 @@ struct ActionList: View {
                             Text(count>0 ? "\(count)" : "·").font(.caption2)
                         }.frame(maxWidth:.infinity).padding(.vertical,9)
                         .foregroundStyle(offset==0 ? Color.white : Color.primary)
-                        .background(offset==0 ? Color.pine : Color.clear,in:Capsule())
+                        .background(offset==0 ? Color.solidBrand : Color.clear,in:Capsule())
                     }
                 }
             }
@@ -135,8 +134,8 @@ struct AddButton: View {
     var body: some View {
         Button(action:add) {
             Image(systemName:"plus").font(.title2.weight(.semibold)).foregroundStyle(.white)
-                .frame(width:56,height:56).background(Color.pine,in:Circle())
-                .shadow(color:Color.pine.opacity(0.25),radius:9,y:4)
+                .frame(width:54,height:54).background(Color.solidBrand,in:RoundedRectangle(cornerRadius:16))
+                .shadow(color:Color.solidBrand.opacity(0.25),radius:9,y:4)
         }.padding(.trailing,22).padding(.bottom,14).accessibilityLabel("添加事项")
     }
 }
@@ -145,7 +144,7 @@ struct SyncFootnote: View {
     @EnvironmentObject var store: Workspace
     var body: some View {
         Label(store.status,systemImage:store.pending ? "icloud.and.arrow.up" : "arrow.triangle.2.circlepath")
-            .font(.caption).foregroundStyle(.secondary)
+            .font(.caption).foregroundStyle(Color.muted)
     }
 }
 
@@ -155,24 +154,52 @@ struct TodayCard: View {
     var body: some View {
         let done=store.board.tasks.filter{$0.done && $0.completed==Dates.key()}.count
         let total=count+done
-        HStack(spacing:18) {
-            VStack(alignment:.leading,spacing:10) {
-                Text(Dates.formatter("M月d日  EEEE").string(from:Date())).font(.subheadline)
-                Text("\(count) 项待办").font(.system(.title,design:.rounded,weight:.bold))
-                Text(store.status).font(.caption).opacity(0.86)
+        let rate=total == 0 ? 0.0 : Double(done)/Double(total)
+        VStack(alignment:.leading,spacing:16) {
+            HStack {
+                Text(Dates.formatter("M月d日  EEEE").string(from:Date())).fontWeight(.medium)
+                Spacer()
+                Text(store.status).lineLimit(2)
+            }.foregroundStyle(Color.muted).font(.subheadline)
+            HStack(spacing:14) {
+                HStack(alignment:.firstTextBaseline,spacing:5) {
+                    Text("\(count)").font(.system(.title2,design:.serif,weight:.semibold)).foregroundStyle(Color.ink)
+                    Text("个行动待完成")
+                }
+                GeometryReader { bounds in
+                    ZStack(alignment:.leading) {
+                        Capsule().fill(Color.selected)
+                        Capsule().fill(Color.slateBlue).frame(width:bounds.size.width*CGFloat(rate))
+                    }
+                }.frame(height:5)
+                Text("\(Int((rate*100).rounded()))%").monospacedDigit()
+            }
+            .font(.footnote).foregroundStyle(Color.muted).padding(.horizontal,16).padding(.vertical,12)
+            .background(Color.canvas,in:RoundedRectangle(cornerRadius:12))
+            .overlay(RoundedRectangle(cornerRadius:12).stroke(Color.rule))
+            .accessibilityElement(children:.combine).accessibilityValue("今日完成 \(done) 项")
+        }
+    }
+}
+
+struct FilterBar: View {
+    @Binding var availableOnly:Bool
+    var body: some View {
+        HStack(spacing:22) {
+            ForEach([false,true],id:\.self) { available in
+                let selected=availableOnly==available
+                Button { availableOnly=available } label: {
+                    Text(available ? "可执行" : "全部待办")
+                        .font(.subheadline.weight(selected ? .semibold : .regular))
+                        .foregroundStyle(selected ? Color.ink : Color.muted)
+                        .frame(minHeight:44)
+                        .overlay(alignment:.bottom) {
+                            if selected { Rectangle().fill(Color.brand).frame(height:2) }
+                        }
+                }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
             }
             Spacer()
-            ZStack {
-                Circle().stroke(.white.opacity(0.2),lineWidth:6)
-                Circle().trim(from:0,to:total==0 ? 0 : CGFloat(done)/CGFloat(total))
-                    .stroke(Color(red:0.78,green:0.91,blue:0.68),style:StrokeStyle(lineWidth:6,lineCap:.round)).rotationEffect(.degrees(-90))
-                VStack(spacing:1) {
-                    Text("\(done)").font(.title2.bold())
-                    Text("今日完成").font(.caption2)
-                }
-            }.frame(width:86,height:86)
-        }.padding(22).foregroundStyle(.white)
-        .background(LinearGradient(colors:[Color(red:0.13,green:0.31,blue:0.25),.pine],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:20))
+        }.background(alignment:.bottom) { Rectangle().fill(Color.rule).frame(height:1) }
     }
 }
 
@@ -182,13 +209,12 @@ struct TaskRow: View {
     var showDepth=false
     private var subtitle:String {
         var parts = [store.board.project(item.project)]
-        for label in item.labels { parts.append("#" + label) }
         if item.estimate>0 { parts.append(String(item.estimate) + " 分钟") }
         return parts.joined(separator:"  ·  ")
     }
     private var checkColor:Color {
-        if item.done { return .pine }
-        return item.deadline.isEmpty ? .sage : .orange
+        if item.done { return .brand }
+        return .slateBlue
     }
     var body: some View {
         HStack(alignment:.top,spacing:10) {
@@ -202,28 +228,36 @@ struct TaskRow: View {
             Button { store.editor = .task(item) } label: {
                 VStack(alignment:.leading,spacing:6) {
                     HStack(alignment:.firstTextBaseline) {
-                        Text(item.title).font(.body).strikethrough(item.done).multilineTextAlignment(.leading)
+                        Text(item.title).font(.body.weight(.medium)).foregroundStyle(Color.ink).strikethrough(item.done).multilineTextAlignment(.leading)
                         Spacer(minLength:0)
-                        if !item.unit.isEmpty { Image(systemName:"repeat").font(.caption).foregroundStyle(.secondary) }
-                        if item.flagged { Image(systemName:"flag.fill").foregroundStyle(.orange).font(.caption) }
+                        if !item.unit.isEmpty { Image(systemName:"repeat").font(.caption).foregroundStyle(Color.muted) }
+                        if item.flagged { Image(systemName:"flag.fill").foregroundStyle(Color.signal).font(.caption) }
                     }
-                    Text(subtitle)
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    HStack(spacing:7) {
+                        Text(subtitle).lineLimit(2).layoutPriority(1)
+                        if let first=item.labels.first {
+                            Text(first + (item.labels.count>1 ? " +"+String(item.labels.count-1) : ""))
+                                .lineLimit(1).padding(.horizontal,8).padding(.vertical,3)
+                                .background(Color.soft,in:Capsule())
+                                .accessibilityLabel(item.labels.joined(separator:"，"))
+                        }
+                    }.font(.caption).foregroundStyle(Color.muted)
                     if !item.deadline.isEmpty {
                         Text("截止 " + Dates.short(item.deadline)).font(.caption)
-                            .foregroundStyle(String(item.deadline.prefix(10)) < Dates.key() ? Color.red : Color.orange)
+                            .foregroundStyle(String(item.deadline.prefix(10)) < Dates.key() ? Color.signal : Color.muted)
                     } else if !item.plan.isEmpty {
-                        Text("计划 " + Dates.short(item.plan)).font(.caption).foregroundStyle(.secondary)
+                        Text("计划 " + Dates.short(item.plan)).font(.caption).foregroundStyle(Color.muted)
                     }
                 }.padding(.vertical,7).contentShape(Rectangle())
             }
-        }.buttonStyle(.plain).padding(.leading,showDepth ? CGFloat(min(item.depth,4)*12) : 0)
+        }.listRowBackground(Color.sheetPaper).listRowSeparatorTint(Color.rule)
+        .buttonStyle(.plain).padding(.leading,showDepth ? CGFloat(min(item.depth,4)*12) : 0)
         .swipeActions(edge:.leading) {
-            Button(item.marked ? "取消标记" : "标记",systemImage:"flag"){store.perform("flag",item)}.tint(.orange)
+            Button(item.marked ? "取消标记" : "标记",systemImage:"flag"){store.perform("flag",item)}.tint(Color.signal)
         }
         .swipeActions(edge:.trailing,allowsFullSwipe:false) {
-            Button("明天",systemImage:"sunrise"){store.perform("plan",item,date:Dates.key(Dates.shift(Date(),1)))}.tint(.indigo)
-            Button("今天",systemImage:"sun.max"){store.perform("plan",item,date:Dates.key())}.tint(.pine)
+            Button("明天",systemImage:"sunrise"){store.perform("plan",item,date:Dates.key(Dates.shift(Date(),1)))}.tint(Color.slateBlue)
+            Button("今天",systemImage:"sun.max"){store.perform("plan",item,date:Dates.key())}.tint(Color.solidBrand)
         }
         .contextMenu {
             Button("添加子任务",systemImage:"plus"){store.editor = .newTask(project:item.project,parent:item.id)}

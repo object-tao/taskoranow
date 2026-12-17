@@ -26,7 +26,7 @@ struct Library: View {
             }
             SyncFootnote().listRowBackground(Color.clear)
         }
-        .refreshable { await store.sync() }
+        .workbookBackground().refreshable { await store.sync() }
         .toolbar {
             ToolbarItem(placement:.topBarTrailing) {
                 Menu {
@@ -39,7 +39,7 @@ struct Library: View {
         .onChange(of:current?.id) { old,new in if old != nil && new == nil { dismiss() } }
     }
     private func edit(_ row:GroupItem) -> some View {
-        Button(row.type=="folder" ? "编辑文件夹" : "编辑项目",systemImage:"pencil"){ store.editor = .group(row) }.tint(.pine)
+        Button(row.type=="folder" ? "编辑文件夹" : "编辑项目",systemImage:"pencil"){ store.editor = .group(row) }.tint(Color.brand)
     }
 }
 struct GroupLabel: View {
@@ -47,13 +47,13 @@ struct GroupLabel: View {
     var body: some View {
         HStack {
             Image(systemName:row.type=="folder" ? "folder" : row.mode=="sequential" ? "arrow.right" : "list.bullet")
-                .frame(width:26).foregroundStyle(Color.pine)
-            Text(row.name)
+                .frame(width:26).foregroundStyle(Color.brand)
+            Text(row.name).foregroundStyle(Color.ink)
             Spacer()
             if row.status != "active" {
-                Text(["hold":"暂停","completed":"已完成","dropped":"已放弃"][row.status] ?? "").font(.caption).foregroundStyle(.secondary)
+                Text(["hold":"暂停","completed":"已完成","dropped":"已放弃"][row.status] ?? "").font(.caption).foregroundStyle(Color.muted)
             }
-            Text("\(row.count)").monospacedDigit().foregroundStyle(.secondary)
+            Text("\(row.count)").monospacedDigit().foregroundStyle(Color.muted)
         }.padding(.vertical,5)
     }
 }
@@ -63,26 +63,26 @@ struct Perspectives: View {
     var body: some View {
         List {
             Section {
-                link("已标记","flag.fill",.flagged,.orange)
-                link("可执行","checklist",.available,.pine)
+                link("已标记","flag.fill",.flagged,.signal)
+                link("可执行","checklist",.available,.brand)
                 link("已完成","checkmark.circle",.done,.secondary)
             }
             if !store.board.perspectives.isEmpty {
                 Section("我的透视") {
                     ForEach(store.board.perspectives) { p in
-                        link(p.name,"square.grid.2x2",.custom(p.id),.indigo)
+                        link(p.name,"square.grid.2x2",.custom(p.id),.slateBlue)
                     }
                 }
             }
             if !store.board.tags.isEmpty {
                 Section("标签") {
                     ForEach(store.board.tags) { tag in
-                        link(tag.name,"tag",.tag(tag.id),.teal)
+                        link(tag.name,"tag",.tag(tag.id),.slateBlue)
                     }
                 }
             }
             SyncFootnote().listRowBackground(Color.clear)
-        }.refreshable { await store.sync() }
+        }.workbookBackground().refreshable { await store.sync() }
     }
     private func link(_ title:String,_ symbol:String,_ scope:Scope,_ color:Color) -> some View {
         NavigationLink {
@@ -92,7 +92,7 @@ struct Perspectives: View {
                 Image(systemName:symbol).foregroundStyle(color).frame(width:26)
                 Text(title)
                 Spacer()
-                Text("\(scope.rows(store.board,date:Dates.key()).count)").foregroundStyle(.secondary).monospacedDigit()
+                Text("\(scope.rows(store.board,date:Dates.key()).count)").foregroundStyle(Color.muted).monospacedDigit()
             }.padding(.vertical,4)
         }
     }
@@ -115,12 +115,12 @@ struct Search: View {
                     } label: {
                         VStack(alignment:.leading) {
                             Text(item.title).strikethrough(item.done)
-                            Text(store.board.project(item.project)).font(.caption).foregroundStyle(.secondary)
+                            Text(store.board.project(item.project)).font(.caption).foregroundStyle(Color.muted)
                         }
                     }
                 }
             }
-            .navigationTitle("搜索")
+            .workbookBackground().navigationTitle("搜索")
             .searchable(text:$query,placement:.navigationBarDrawer(displayMode:.always),prompt:"任务、备注、项目或标签")
             .toolbar { Button("关闭"){dismiss()} }
         }

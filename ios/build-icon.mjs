@@ -15,10 +15,8 @@ for(let y=0;y<n;y++){
       const gap=Math.hypot(x-left-t*dx,y-bottom-t*dy);
       coverage=Math.max(coverage,Math.min(1,54.5-gap));
     }
-    const light=(x+n-y)/(2*n);
-    image[at++]=Math.round((30+30*light)*(1-coverage)+244*coverage);
-    image[at++]=Math.round((69+46*light)*(1-coverage)+247*coverage);
-    image[at++]=Math.round((56+34*light)*(1-coverage)+235*coverage);
+    for(const channel of [26,39,85])
+      image[at++]=Math.round(channel*(1-coverage)+255*coverage);
   }
 }
 function uint(value){const b=Buffer.alloc(4);b.writeUInt32BE(value);return b}

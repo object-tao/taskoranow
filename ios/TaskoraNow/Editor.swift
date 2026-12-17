@@ -41,7 +41,7 @@ struct Editor: View {
             Section {
                 TextField(noun+"名称",text:$draft.name,axis:.vertical).focused($focus).font(.headline)
                 if isTask {
-                    Toggle(isOn:$draft.marked) { Label("标记",systemImage:"flag").foregroundStyle(.orange) }
+                    Toggle(isOn:$draft.marked) { Label("标记",systemImage:"flag").foregroundStyle(Color.signal) }
                 }
             }
             if isTask { taskFields } else { groupFields }
@@ -59,6 +59,7 @@ struct Editor: View {
                 }
             }
         }
+        .workbookBackground()
         .navigationTitle((isNew ? "新建" : "编辑")+noun).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement:.cancellationAction) { Button("取消"){dismiss()} }
@@ -141,7 +142,7 @@ struct DateField: View {
                        displayedComponents:timed ? [.date,.hourAndMinute] : [.date])
                 .labelsHidden()
             Toggle("指定时间",isOn:Binding(get:{timed},set:{value=String(value.prefix(10))+($0 ? "T09:00" : "")}))
-                .font(.subheadline).foregroundStyle(.secondary)
+                .font(.subheadline).foregroundStyle(Color.muted)
         }
     }
 }

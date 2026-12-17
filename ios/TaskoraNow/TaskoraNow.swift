@@ -1,10 +1,5 @@
 import SwiftUI
 
-extension Color {
-    static let pine = Color(red:0.18,green:0.43,blue:0.34)
-    static let sage = Color(red:0.43,green:0.63,blue:0.49)
-    static let paper = Color(uiColor: .systemGroupedBackground)
-}
 extension View {
     @MainActor func workspaceAlerts(_ store: Workspace) -> some View {
         alert("序事",isPresented:Binding(get:{ store.message != nil },set:{ if !$0 { store.message=nil } })) {
@@ -16,6 +11,12 @@ extension View {
 @main struct TaskoraNowApp: App {
     @StateObject private var store = Workspace()
     @Environment(\.scenePhase) private var phase
+    init() {
+        let nav = UINavigationBar.appearance()
+        nav.largeTitleTextAttributes = [.foregroundColor:UIColor(Color.ink),
+            .font:UIFont(name:"SongtiSC-Bold",size:34) ?? UIFont.boldSystemFont(ofSize:34)]
+        nav.titleTextAttributes = [.foregroundColor:UIColor(Color.ink)]
+    }
     var body: some Scene {
         WindowGroup {
             Group {
@@ -25,7 +26,7 @@ extension View {
             }
             .environmentObject(store)
             .environment(\.locale,Locale(identifier:"zh_CN"))
-            .tint(.pine)
+            .tint(Color.brand)
             .workspaceAlerts(store)
             .task(id:phase) {
                 while phase == .active && !Task.isCancelled {
@@ -44,28 +45,56 @@ struct Login: View {
     @EnvironmentObject var store: Workspace
     @State private var email = ""
     @State private var password = ""
+    @FocusState private var focus: Field?
+    enum Field { case email, password }
+    private func submit() {
+        guard !store.busy else { return }
+        guard !email.isEmpty, !password.isEmpty else { store.message = "请输入邮箱和密码"; return }
+        focus = nil
+        Task { await store.login(email,password); password = "" }
+    }
     var body: some View {
-        ScrollView {
-            VStack(alignment:.leading,spacing:22) {
-                Image(systemName:"checklist").font(.largeTitle).foregroundStyle(.white)
-                    .frame(width:64,height:64).background(Color.pine,in:RoundedRectangle(cornerRadius:18))
-                Text("序事").font(.system(size:40,weight:.bold,design:.serif))
-                Text("把事情想清楚").font(.title3).foregroundStyle(.secondary)
-                VStack(spacing:0) {
-                    TextField("邮箱",text:$email).keyboardType(.emailAddress).textContentType(.username)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled().padding()
-                    Divider().padding(.horizontal)
-                    SecureField("密码",text:$password).textContentType(.password).padding()
-                }.background(.background,in:RoundedRectangle(cornerRadius:16))
-                Button {
-                    Task { await store.login(email,password); password = "" }
-                } label: {
-                    Text(store.busy ? "正在登录…" : "登录").bold().frame(maxWidth:.infinity).padding(.vertical,8)
-                }.buttonStyle(.borderedProminent).disabled(store.busy || email.isEmpty || password.isEmpty)
-                Text("使用 taskoranow.com 的邮箱和密码，登录后自动同步你的任务。")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }.padding(28).padding(.top,60)
-        }.background(Color.paper)
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing:28) {
+                    BrandLockup()
+                    VStack(alignment:.leading,spacing:20) {
+                        VStack(alignment:.leading,spacing:8) {
+                            Text("WELCOME BACK").font(.caption.bold()).tracking(2).foregroundStyle(Color.accentInk)
+                            Text("欢迎回来").font(.system(.title,design:.serif,weight:.semibold))
+                            Text("登录后继续梳理今天真正重要的事情。").font(.subheadline).foregroundStyle(Color.muted)
+                        }
+                        VStack(alignment:.leading,spacing:8) {
+                            Text("邮箱").font(.subheadline.weight(.medium)).foregroundStyle(Color.muted)
+                            TextField("name@example.com",text:$email)
+                                .textContentType(.username).keyboardType(.emailAddress)
+                                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                                .focused($focus,equals:.email).submitLabel(.next)
+                                .onSubmit { focus = .password }.entryField()
+                        }
+                        VStack(alignment:.leading,spacing:8) {
+                            Text("密码").font(.subheadline.weight(.medium)).foregroundStyle(Color.muted)
+                            SecureField("输入密码",text:$password).textContentType(.password)
+                                .focused($focus,equals:.password).submitLabel(.go)
+                                .onSubmit { submit() }.entryField()
+                        }
+                        Button(action:submit) {
+                            Text(store.busy ? "正在登录…" : "进入工作台").font(.headline)
+                                .frame(maxWidth:.infinity,minHeight:50).foregroundStyle(.white)
+                                .background(Color.solidBrand,in:RoundedRectangle(cornerRadius:12))
+                                .shadow(color:Color.solidBrand.opacity(0.18),radius:10,y:6)
+                        }.disabled(store.busy)
+                        Link("在 taskoranow.com 创建账户",destination:URL(string:"https://taskoranow.com/#register")!)
+                            .font(.footnote).frame(maxWidth:.infinity).foregroundStyle(Color.slateBlue)
+                    }
+                    .padding(26).frame(maxWidth:420)
+                    .background(Color.sheetPaper,in:RoundedRectangle(cornerRadius:28))
+                    .overlay(RoundedRectangle(cornerRadius:28).stroke(Color.rule))
+                    .shadow(color:Color.solidBrand.opacity(0.12),radius:25,y:12)
+                }
+                .padding(20).frame(maxWidth:.infinity,minHeight:proxy.size.height)
+            }.scrollDismissesKeyboard(.interactively)
+        }.foregroundStyle(Color.ink).background(EntryBackdrop())
     }
 }
 
@@ -154,6 +183,7 @@ struct Account: View {
                 } footer: { Text("离线修改保存在本机，联网后打开应用会继续同步。") }
                 Button("退出登录",role:.destructive) { confirming=true }
             }
+            .workbookBackground()
             .navigationTitle("账户与同步")
             .toolbar { Button("完成"){ dismiss() } }
             .confirmationDialog("退出登录？",isPresented:$confirming,titleVisibility:.visible) {
