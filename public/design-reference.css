@@ -1,15 +1,20 @@
 :root {
-  --ink: #26302c;
-  --muted: #7b827e;
-  --faint: #a7aca9;
-  --line: #e6e8e3;
+  --ink: #192449;
+  --muted: #526078;
+  --faint: #647087;
+  --line: #dfe4ee;
   --paper: #fff;
-  --canvas: #f5f5f0;
-  --sidebar: #eceee8;
-  --green: #426b59;
-  --green-deep: #2f5947;
-  --green-soft: #e1e9e3;
-  --orange: #c7793a;
+  --canvas: #f6f7fb;
+  --sidebar: #edf0f7;
+  --brand: #1a2755;
+  --brand-hover: #293c72;
+  --brand-secondary: #425987;
+  --brand-soft: #e7ecf8;
+  --brand-selected: #dce4f5;
+  --brand-accent: #ca1828;
+  --accent-ink: #a61324;
+  --accent-soft: #fff0f1;
+  --accent-line: #f0cdd2;
 }
 
 
@@ -39,7 +44,7 @@
   }
 
   :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
-    outline: 2px solid #4d7563;
+    outline: 2px solid var(--brand-secondary);
     outline-offset: 2px;
   }
 
@@ -67,7 +72,7 @@
   min-width: 0;
   flex-direction: column;
   overflow: hidden;
-  border-right: 1px solid #dde0da;
+  border-right: 1px solid var(--line);
   background: var(--sidebar);
   padding: 25px 14px 14px;
 }
@@ -88,15 +93,15 @@
   justify-content: center;
   gap: 3px;
   border-radius: 11px;
-  background: var(--green-deep);
+  background: var(--brand);
   padding-bottom: 10px;
-  box-shadow: 0 5px 14px rgb(38 78 60 / 16%);
+  box-shadow: 0 5px 14px rgb(26 39 85 / 16%);
 }
 
 .brand-mark span {
   width: 4px;
   border-radius: 4px;
-  background: #f3f5ed;
+  background: #fff;
   transform: rotate(35deg);
 }
 
@@ -189,20 +194,15 @@
   background: rgb(255 255 255 / 44%);
 }
 
-.nav-item.active {
-  background: #d9e2db;
-  color: var(--green-deep);
-  font-weight: 650;
-}
-
+.nav-item.active,
 .project-item.active {
-  background: #d9e2db;
-  color: var(--green-deep);
+  background: var(--brand-selected);
+  color: var(--brand);
   font-weight: 650;
 }
 
 .project-item.active .nav-count {
-  color: #527361;
+  color: var(--brand-secondary);
 }
 
 .nav-icon {
@@ -259,8 +259,8 @@
 }
 
 .folder-row.active {
-  background: #d9e2db;
-  color: var(--green-deep);
+  background: var(--brand-selected);
+  color: var(--brand);
   font-weight: 650;
 }
 
@@ -293,7 +293,7 @@
 }
 
 .folder-row.active .folder-icon {
-  color: var(--green-deep);
+  color: var(--brand);
 }
 
 .folder-name {
@@ -375,8 +375,8 @@
   height: 32px;
   place-items: center;
   border-radius: 50%;
-  background: #c9d5cc;
-  color: #355845;
+  background: var(--brand-selected);
+  color: var(--brand);
   font-family: serif;
   font-size: 14px;
 }
@@ -401,14 +401,14 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #6f9a7e;
-  box-shadow: 0 0 0 3px rgb(111 154 126 / 12%);
+  background: var(--brand-secondary);
+  box-shadow: 0 0 0 3px var(--brand-selected);
 }
 
 .task-panel {
   min-width: 0;
   overflow-y: auto;
-  background: #fdfdfb;
+  background: #fdfdff;
 }
 
 .forecast-mode .today-content {
@@ -424,7 +424,7 @@
 
 .eyebrow {
   margin-bottom: 6px;
-  color: #959b97;
+  color: var(--muted);
   font-size: 10px;
   letter-spacing: 0.08em;
 }
@@ -473,7 +473,7 @@
 }
 
 .month-nav:hover {
-  background: #f0f2ed;
+  background: var(--brand-soft);
   color: var(--ink);
 }
 
@@ -497,8 +497,8 @@
 .week-row {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  border-bottom: 1px solid #e6e8e3;
-  background: #f7f8f5;
+  border-bottom: 1px solid var(--line);
+  background: var(--canvas);
 }
 
 .week-row span {
@@ -538,7 +538,7 @@
 }
 
 .calendar-day:not(.outside):hover {
-  background: #f5f8f5;
+  background: var(--canvas);
 }
 
 .calendar-day.outside {
@@ -549,8 +549,8 @@
 
 .calendar-day.selected-day {
   z-index: 1;
-  background: #edf3ee;
-  box-shadow: inset 0 0 0 1px #9eb4a6;
+  background: var(--brand-soft);
+  box-shadow: inset 0 0 0 1px var(--brand-secondary);
 }
 
 .day-number {
@@ -565,7 +565,7 @@
 }
 
 .calendar-day.today .day-number {
-  background: var(--green-deep);
+  background: var(--brand);
   color: white;
   font-weight: 700;
 }
@@ -644,7 +644,7 @@
 
 .agenda-row:hover {
   border-radius: 8px;
-  background: #f4f6f2;
+  background: var(--canvas);
 }
 
 .agenda-time {
@@ -657,7 +657,7 @@
   width: 3px;
   height: 30px;
   border-radius: 3px;
-  background: #6f927f;
+  background: var(--brand-secondary);
 }
 
 .agenda-content {
@@ -716,16 +716,16 @@
   align-items: center;
   gap: 7px;
   border-radius: 9px;
-  background: var(--green-deep);
+  background: var(--brand);
   padding: 0 11px;
   color: white;
   font-size: 12px;
-  box-shadow: 0 6px 13px rgb(39 78 59 / 13%);
+  box-shadow: 0 6px 13px rgb(26 39 85 / 13%);
   transition: 160ms ease;
 }
 
 .add-button:hover {
-  background: #244b3b;
+  background: var(--brand-hover);
   transform: translateY(-1px);
 }
 
@@ -745,9 +745,9 @@
   align-items: center;
   gap: 17px;
   margin: 0 42px 20px;
-  border: 1px solid #e6e8e3;
+  border: 1px solid var(--line);
   border-radius: 11px;
-  background: #f8f9f6;
+  background: var(--canvas);
   padding: 13px 17px;
 }
 
@@ -760,7 +760,7 @@
 
 .progress-copy,
 .progress-percent {
-  color: #7e8681;
+  color: var(--muted);
   font-size: 10px;
 }
 
@@ -768,7 +768,7 @@
   height: 4px;
   overflow: hidden;
   border-radius: 5px;
-  background: #e5e8e3;
+  background: var(--brand-selected);
 }
 
 .progress-track span {
@@ -776,7 +776,7 @@
   width: 40%;
   height: 100%;
   border-radius: inherit;
-  background: #6f927f;
+  background: var(--brand-secondary);
 }
 
 .list-toolbar {
@@ -809,7 +809,7 @@
   bottom: -11px;
   left: 0;
   height: 2px;
-  background: var(--green);
+  background: var(--brand);
   content: '';
 }
 
@@ -849,7 +849,7 @@
 }
 
 .composer-save {
-  background: var(--green-deep);
+  background: var(--brand);
   color: white;
 }
 
@@ -880,7 +880,7 @@
 }
 
 .group-color.green {
-  background: #668b76;
+  background: var(--brand-secondary);
 }
 
 .group-color.purple {
@@ -906,13 +906,13 @@
 }
 
 .task-row:hover {
-  background: #f7f8f5;
+  background: var(--canvas);
 }
 
 .task-row.selected {
   border-color: transparent;
   border-radius: 9px;
-  background: #edf2ee;
+  background: var(--brand-soft);
 }
 
 .task-check,
@@ -931,8 +931,8 @@
 
 .task-check:hover,
 .large-check:hover {
-  border-color: var(--green);
-  background: var(--green-soft);
+  border-color: var(--brand-secondary);
+  background: var(--brand-soft);
   box-shadow: inset 0 0 0 4px white;
 }
 
@@ -975,16 +975,16 @@
 
 .task-tag {
   border-radius: 12px;
-  background: #ecefe9;
+  background: var(--brand-soft);
   padding: 4px 7px;
-  color: #747c77;
+  color: var(--muted);
   font-size: 8px;
   white-space: nowrap;
 }
 
 .flagged {
   display: flex;
-  color: #bc7340;
+  color: var(--brand-accent);
 }
 
 .flagged svg {
@@ -1027,8 +1027,8 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  border-left: 1px solid #e1e3de;
-  background: #f9f9f6;
+  border-left: 1px solid var(--line);
+  background: var(--canvas);
 }
 
 .inspector-top {
@@ -1091,7 +1091,7 @@
 }
 
 .detail-flag.active {
-  color: #bd7540;
+  color: var(--brand-accent);
 }
 
 .detail-fields {
@@ -1127,7 +1127,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #668b76;
+  background: var(--brand-secondary);
 }
 
 .field-tags {
@@ -1138,9 +1138,9 @@
 
 .field-tags button {
   border-radius: 14px;
-  background: #e7ebe6;
+  background: var(--brand-soft);
   padding: 5px 8px;
-  color: #667069;
+  color: var(--muted);
   font-size: 9px;
 }
 
@@ -1165,9 +1165,9 @@
 }
 
 .date-grid .date-accent {
-  border-color: #e4d4c7;
-  background: #f7eee7;
-  color: #aa6637;
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
 }
 
 .note-field {
@@ -1213,16 +1213,16 @@
 }
 
 .repeat-row:hover {
-  background: #f0f2ed;
+  background: var(--brand-soft);
 }
 
 .repeat-row.active {
-  background: #e9f0ea;
+  background: var(--brand-selected);
 }
 
 .repeat-row.active .repeat-icon,
 .repeat-row.active div span {
-  color: var(--green-deep);
+  color: var(--brand);
 }
 
 .repeat-icon {
@@ -1264,7 +1264,7 @@
 
 .repeat-menu-heading {
   border-bottom: 1px solid #eceee9;
-  background: #f7f8f5;
+  background: var(--canvas);
   padding: 10px 12px;
 }
 
@@ -1297,11 +1297,11 @@
 }
 
 .repeat-menu > button:hover {
-  background: #f3f5f1;
+  background: var(--brand-soft);
 }
 
 .repeat-menu > button.selected {
-  color: var(--green-deep);
+  color: var(--brand);
   font-weight: 650;
 }
 
@@ -1317,7 +1317,7 @@
 }
 
 .inspector-footer button {
-  color: #a97762;
+  color: var(--accent-ink);
 }
 
 @media (max-width: 1050px) {

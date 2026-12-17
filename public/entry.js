@@ -11,11 +11,14 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
 
 function setMode(register) {
   registering = register;
-  $('#auth-heading').textContent = register ? '创建账户' : '欢迎回来';
+  $('#auth-heading').textContent = register ? '建立你的序事空间' : '欢迎回来';
+  $('#auth-kicker').textContent = register ? 'START YOUR SYSTEM' : 'WELCOME BACK';
+  $('#auth-description').textContent = register ? '账户用于安全同步你的任务与项目。' : '登录后继续梳理今天真正重要的事情。';
+  $('#auth-password').placeholder = register ? '至少 10 个字符' : '输入密码';
   $('#auth-name-wrap').hidden = !register;
   $('#auth-password').autocomplete = register ? 'new-password' : 'current-password';
   $('#auth-password').value = '';
-  $('#auth-submit').textContent = register ? '注册并开始' : '登录';
+  $('#auth-submit').textContent = register ? '创建并进入' : '进入工作台';
   $('#auth-login-tab').setAttribute('aria-pressed', String(!register));
   $('#auth-register-tab').setAttribute('aria-pressed', String(register));
   error.textContent = '';
@@ -71,6 +74,7 @@ async function enter(submission) {
     root.append($('#workspace-template').content);
     startWorkspace(session, warn);
     started = true;
+    clearRegisterLink();
     form.reset();
     $('#auth-page').remove();
     root.hidden = false;
@@ -95,7 +99,13 @@ async function enter(submission) {
   }
 }
 
-$('#auth-login-tab').onclick = () => setMode(false);
+function clearRegisterLink() {
+  if (location.hash === '#register') history.replaceState(history.state, '', location.pathname + location.search);
+}
+$('#auth-login-tab').onclick = () => {
+  clearRegisterLink();
+  setMode(false);
+};
 $('#auth-register-tab').onclick = () => setMode(true);
 retry.onclick = () => enter();
 form.onsubmit = event => {
@@ -107,5 +117,8 @@ form.onsubmit = event => {
 window.addEventListener('online', () => {
   if (!started && !retry.hidden) enter();
 });
-setMode(false);
+setMode(location.hash === '#register');
+window.addEventListener('hashchange', () => {
+  if (!started) setMode(location.hash === '#register');
+});
 enter();
