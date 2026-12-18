@@ -150,7 +150,7 @@
   align-items:stretch;padding:14px 0;margin:0;gap:8px;
 }
 .mobile .inspector-editor #fields .field textarea {min-height:108px;line-height:1.5}
-.mobile .inspector-editor #fields .field.date-field {display:flex;align-items:stretch;gap:6px}
+.mobile .inspector-editor #fields .field.date-field {gap:4px;margin-bottom:0}
 .mobile .inspector-editor #fields .date-pair {
   grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:10px;
 }

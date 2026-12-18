@@ -156,12 +156,64 @@ function field(label,name,type='text',value='',options){const wrap=node('label',
 const collection = kind => ({task:'tasks',project:'projects',folder:'folders',perspective:'perspectives',tag:'tags'}[kind]);
 const statuses=[['active','进行中'],['hold','暂停'],['completed','已完成'],['dropped','已放弃']];
 function repeatFields(f,item){f.append(field('重复','repeatUnit','',item.repeat?.unit||'',[['','不重复'],['day','天'],['weekday','工作日'],['week','周'],['month','月']]),field('每隔多少个周期','interval','number',item.repeat?.interval||1),field('重复依据','repeatFrom','',item.repeat?.from||'schedule',[['schedule','原计划日期'],['completion','完成日期']]));f.querySelector('[name=interval]').min=1;}
-function dateFields(f,item) {
-  for(const [name,label] of [['planned','计划执行'],['defer','推迟至'],['due','截止']]) {
+function dateFields(f,item,isTask=false) {
+  const fields=[['planned','计划执行'],['defer','推迟至'],['due','截止']];
+  const rows=[];
+  const heading=node('div',undefined,'schedule-heading');
+  const summary=node('span');
+  const hint=node('p',undefined,'schedule-hint');
+  const unscheduled=node('input');
+  unscheduled.type='hidden';
+  unscheduled.name='unscheduled';
+  unscheduled.value=item.unscheduled?'1':'';
+  const toggle=button('暂不安排',()=>{
+    if(unscheduled.value)unscheduled.value='';
+    else {
+      for(const row of rows)row.date.value=row.time.value='';
+      unscheduled.value='1';
+    }
+    dirty=true;
+    refresh();
+  },'schedule-toggle');
+  if(isTask) {
+    heading.append(summary,toggle);
+    hint.setAttribute('aria-live','polite');
+    f.append(heading,hint,unscheduled);
+  }
+  function refresh() {
+    const local={};
+    for(const row of rows) {
+      const {date,time}=row;
+      local[date.name]=date.value+(date.value&&time.value?'T'+time.value:'');
+      row.clearDate.hidden=!date.value;
+      row.clearTime.hidden=!time.value;
+      for(const input of [date,time]) {
+        if(input.value)delete input.parentElement.dataset.empty;
+        else input.parentElement.dataset.empty=input===date?'选择日期':'时间（可选）';
+      }
+      if(date.name==='due')date.classList.toggle('has-date',!!date.value);
+    }
+    if(!isTask)return;
+    const hasLocal=rows.some(({date,time})=>date.value||time.value);
+    if(hasLocal)unscheduled.value='';
+    const parent=f.querySelector('[name=parent]').value;
+    const project=f.querySelector('[name=project]').value;
+    const dates=effective(db,{...item,...local,project,parent,unscheduled:false});
+    const inherited=fields.filter(([key])=>dates[key]&&dates[key]!==local[key])
+      .map(([key,label])=>label+' '+dates[key].replace('T',' '));
+    const detached=!!unscheduled.value;
+    const scheduled=hasLocal||(!detached&&inherited.length>0);
+    summary.textContent=scheduled?'日期与时间':'未安排日期';
+    toggle.hidden=!scheduled&&!(detached&&inherited.length);
+    toggle.textContent=detached?'跟随上级':'暂不安排';
+    hint.hidden=!inherited.length;
+    hint.textContent=detached?'此事项不跟随上级日期。':'继承上级日期 · '+inherited.join('，');
+  }
+  for(const [name,label] of fields) {
     const wrap=node('div',undefined,'field date-field');
+    const line=node('div',undefined,'date-label');
     const pair=node('div',undefined,'date-pair');
-    wrap.append(node('span',label),pair);
-    for(const type of ['date','time']) {
+    function makeInput(type) {
       const input=node('input');
       input.type=type;
       input.name=type==='date'?name:name+'Time';
@@ -170,18 +222,30 @@ function dateFields(f,item) {
       const slot=node('label',undefined,'date-slot');
       slot.append(input);
       pair.append(slot);
-      const decorate=()=>{
-        if(input.value)delete slot.dataset.empty;
-        else slot.dataset.empty=type==='date'?'选择日期':'时间（可选）';
-        if(input.name==='due')input.classList.toggle('has-date',!!input.value);
-      };
-      input.addEventListener('input',decorate);
-      input.addEventListener('change',decorate);
-      decorate();
+      input.addEventListener('input',refresh);
+      input.addEventListener('change',refresh);
+      return input;
     }
+    const date=makeInput('date'),time=makeInput('time');
+    const clearTime=button('清除时间',()=>{
+      time.value='';
+      time.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    const clearDate=button('清除日期',()=>{
+      date.value=time.value='';
+      date.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    clearTime.setAttribute('aria-label','清除'+label+'时间，保留日期');
+    clearDate.setAttribute('aria-label','清除'+label+'日期及时间');
+    rows.push({date,time,clearDate,clearTime});
+    line.append(node('span',label),clearTime,clearDate);
+    wrap.append(line,pair);
     f.append(wrap);
   }
+  refresh();
+  return refresh;
 }
+
 function edit(kind,id='',parent=''){
  if($('#editor').open){if(dirty&&!confirm('放弃尚未保存的修改？'))return;$('#editor').close()}dirty=false;editing={kind,id,parent};
  const item=id?db[collection(kind)].find(t=>t.id===id):{};if(!item)return;
@@ -191,7 +255,7 @@ function edit(kind,id='',parent=''){
  if(kind==='task'){
   const inherited=db.tasks.find(t=>t.id===parent),excluded=id?descendants(db,id):new Set();
   f.append(field('标题','title','text',item.title),field('备注','note','textarea',item.note),field('项目','project','',item.project??inherited?.project??(view==='projects'?selected:''),projects),field('父任务','parent','',item.parent||parent,[['','无（顶层事项）'],...db.tasks.filter(t=>!excluded.has(t.id)&&!t.done).map(t=>[t.id,t.title])]),field('标签','tags','text',item.tags?.join(', ')));
-  dateFields(f,{...item,planned:item.planned??(!id&&view==='today'?day():'')});
+  const refreshDates=dateFields(f,{...item,planned:item.planned??(!id&&view==='today'?day():'')},true);
   f.append(field('预计用时（分钟）','estimate','number',item.estimate||''),field('重要标记','flagged','checkbox',item.flagged??view==='flagged'),field('子任务执行方式','mode','',item.mode||'parallel',[['parallel','并行'],['sequential','顺序']]),field('状态','status','',item.done?'completed':item.status||'active',[['active','进行中'],['completed','已完成'],['dropped','已放弃']]),field('子任务结束后自动完成','autoComplete','checkbox',item.autoComplete));repeatFields(f,item);
   f.querySelector('[name=estimate]').min=0;
   f.querySelector('[name=tags]').placeholder=mobile?'用逗号分隔':'用逗号分隔，可直接创建新标签';
@@ -208,8 +272,8 @@ function edit(kind,id='',parent=''){
     unit.addEventListener('change',updateRepeat);
     updateRepeat();
   }
-  const projectInput=f.querySelector('[name=project]'),parentInput=f.querySelector('[name=parent]');function syncParents(){for(const o of parentInput.options)if(o.value){const t=db.tasks.find(t=>t.id===o.value);o.disabled=(t.project||'')!==projectInput.value}if(parentInput.selectedOptions[0]?.disabled)parentInput.value=''}projectInput.onchange=syncParents;syncParents();
-  if(id){const e=effective(db,item);const inherited=node('p','上级继承：'+[e.flagged&&!item.flagged?'标记':'',e.due!==item.due&&e.due?'截止 '+e.due:'',e.defer!==item.defer&&e.defer?'推迟 '+e.defer:'',e.tags.filter(t=>!item.tags.includes(t)).join('、')].filter(Boolean).join(' · '),'inherited-summary');if(inherited.textContent!=='上级继承：')f.append(inherited);}
+  const projectInput=f.querySelector('[name=project]'),parentInput=f.querySelector('[name=parent]');function syncParents(){for(const o of parentInput.options)if(o.value){const t=db.tasks.find(t=>t.id===o.value);o.disabled=(t.project||'')!==projectInput.value}if(parentInput.selectedOptions[0]?.disabled)parentInput.value=''}projectInput.onchange=()=>{syncParents();refreshDates()};parentInput.onchange=refreshDates;syncParents();refreshDates();
+  if(id){const e=effective(db,item);const inherited=node('p','上级继承：'+[e.flagged&&!item.flagged?'标记':'',e.tags.filter(t=>!item.tags.includes(t)).join('、')].filter(Boolean).join(' · '),'inherited-summary');if(inherited.textContent!=='上级继承：')f.append(inherited);}
  }else if(kind==='project'){
   f.append(field('项目名称','name','text',item.name),field('文件夹','folder','',item.folder??(parent||(view==='folder'?selected:'')),[['','无文件夹'],...db.folders.map(f=>[f.id,folderPath(db,f.id)])]),field('执行方式','mode','',item.mode||'parallel',[['parallel','并行项目'],['sequential','顺序项目'],['single','单动作清单']]),field('状态','status','',item.status||'active',statuses),field('标签','tags','text',item.tags?.join(', ')),field('重要标记','flagged','checkbox',item.flagged));dateFields(f,item);
   f.append(field('任务结束后自动完成','autoComplete','checkbox',item.autoComplete),field('每隔多少天回顾','reviewDays','number',item.reviewDays||7),field('备注','note','textarea',item.note));f.querySelector('[name=reviewDays]').min=1;repeatFields(f,item);
@@ -235,6 +299,8 @@ $('#edit-form').onsubmit=e=>{
    if(date('due')&&date('defer')&&date('due')<date('defer'))throw Error('截止日期不能早于推迟日期');
    const common={note:v('note'),tags:[...new Set(v('tags').split(/[,，]/).map(s=>s.trim()).filter(Boolean))],due:date('due'),defer:date('defer'),planned:date('planned'),flagged:bool('flagged'),mode:v('mode'),autoComplete:bool('autoComplete'),repeat};
    if(kind==='task'){
+    if(v('unscheduled')==='1')item.unscheduled=true;
+    else delete item.unscheduled;
     const priorDone=!!item.done;Object.assign(item,common,{title:v('title'),estimate:Math.max(0,parseInt(v('estimate'))||0),status:v('status')==='dropped'?'dropped':'active',done:priorDone});
     moveTasks(db,[item.id],v('project'),v('parent'));if(v('status')==='completed'&&!priorDone)complete(db,item.id,true);if(v('status')!=='completed'&&priorDone)complete(db,item.id,false);
    }else{const previous=item.status;Object.assign(item,common,{name:v('name'),folder:v('folder'),reviewDays:Math.max(1,parseInt(v('reviewDays'))||7)});if(previous!==v('status')||isNew)setProjectStatus(db,item.id,v('status'));}

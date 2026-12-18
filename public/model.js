@@ -44,7 +44,10 @@ export function normalize(raw){
   if(raw.schemaVersion>SCHEMA)throw Error('数据来自更新版本，请先更新应用');
   const db=structuredClone(raw);const legacy=!raw.schemaVersion;
   for(const key of ['tasks','projects','folders','perspectives','tags']){db[key]??=[];if(!Array.isArray(db[key]))throw Error('备份格式不正确');const ids=new Set();for(const x of db[key]){if(!x||typeof x.id!=='string'||!x.id||ids.has(x.id))throw Error('备份包含无效或重复标识');ids.add(x.id);}}
-  for(const t of db.tasks){if(typeof t.title!=='string'||!t.title.trim())throw Error('任务缺少标题');t.tags=strings(t.tags);t.mode??='parallel';t.status??='active';t.parent||='';t.project||='';if(!['active','dropped'].includes(t.status))throw Error('任务状态无效');if(t.project&&!db.projects.some(p=>p.id===t.project))t.project='';if(legacy&&t.flagged&&!t.planned)t.planned=day();}
+  for(const t of db.tasks){if(typeof t.title!=='string'||!t.title.trim())throw Error('任务缺少标题');t.tags=strings(t.tags);t.mode??='parallel';t.status??='active';t.parent||='';t.project||='';if(!['active','dropped'].includes(t.status))throw Error('任务状态无效');if(t.project&&!db.projects.some(p=>p.id===t.project))t.project='';if(legacy&&t.flagged&&!t.planned&&!t.unscheduled)t.planned=day();
+    if(t.unscheduled!==undefined&&typeof t.unscheduled!=='boolean')throw Error('排期状态格式错误');
+    if(t.planned||t.defer||t.due)delete t.unscheduled;
+  }
   for(const p of db.projects){if(typeof p.name!=='string'||!p.name.trim())throw Error('项目缺少名称');p.tags=strings(p.tags);p.mode??='parallel';p.status??='active';p.reviewDays??=7;if(!['active','hold','completed','dropped'].includes(p.status))throw Error('项目状态无效');if(!Number.isInteger(p.reviewDays)||p.reviewDays<1)throw Error('回顾间隔无效');if(p.folder&&!db.folders.some(f=>f.id===p.folder))p.folder='';}
   for(const item of [...db.tasks,...db.projects]){for(const key of ['flagged','done','autoComplete'])if(item[key]!==undefined&&typeof item[key]!=='boolean')throw Error('状态字段格式错误');for(const key of ['due','defer','planned'])validateDate(item[key]);if(item.note&&typeof item.note!=='string')throw Error('备注格式错误');if(!['parallel','sequential','single'].includes(item.mode))throw Error('执行方式无效');if(item.estimate!==undefined&&(!Number.isFinite(item.estimate)||item.estimate<0))throw Error('预计用时无效');if(item.repeat&&(!['day','week','month','weekday'].includes(item.repeat.unit)||!Number.isInteger(item.repeat.interval)||item.repeat.interval<1||item.repeat.interval>3660||!['schedule','completion'].includes(item.repeat.from)))throw Error('重复规则无效');}
   for(const f of db.folders)if(typeof f.name!=='string'||!f.name.trim())throw Error('文件夹缺少名称');validateFolders(db);
@@ -66,12 +69,17 @@ function validateRules(r,depth=0){
  for(const key of ['all','any'])if(r[key]){if(!Array.isArray(r[key])||r[key].length>50)throw Error('透视规则无效');r[key].forEach(c=>validateRules(c,depth+1));}if(r.not)validateRules(r.not,depth+1);
 }
 export function ancestry(db,t){const result=[],seen=new Set();let cur=t;while(cur&&!seen.has(cur.id)){seen.add(cur.id);result.push(cur);cur=db.tasks.find(x=>x.id===cur.parent)}const p=db.projects.find(p=>p.id===t.project);if(p)result.push(p);return result;}
-export function effective(db,t){const chain=ancestry(db,t),due=chain.map(x=>x.due).filter(Boolean).sort((a,b)=>(a.length===10?a+'T23:59':a).localeCompare(b.length===10?b+'T23:59':b)),defer=chain.map(x=>x.defer).filter(Boolean).sort((a,b)=>(a.length===10?a+'T00:00':a).localeCompare(b.length===10?b+'T00:00':b));const tags=[];for(const x of [...chain].reverse()){for(const name of x.tags||[]){const tag=db.tags.find(x=>x.name===name),parent=tag&&db.tags.find(x=>x.id===tag.parent);if(parent?.exclusive){for(let i=tags.length-1;i>=0;i--){const old=db.tags.find(x=>x.name===tags[i]);if(old?.parent===parent.id)tags.splice(i,1);}}if(!tags.includes(name))tags.push(name);}}
-  return {due:due[0]||'',defer:defer.at(-1)||'',planned:chain.find(x=>x.planned)?.planned||'',flagged:chain.some(x=>x.flagged),tags,done:!!t.done||chain.some(x=>x!==t&&(x.done||x.status==='completed')),dropped:chain.some(x=>x.status==='dropped'),hold:chain.some(x=>x.status==='hold')};}
+export function effective(db,t){
+  const chain=ancestry(db,t);
+  // Opting out only affects this task's dates. Keep the rest of its inheritance.
+  const dates=t.unscheduled&&!t.planned&&!t.defer&&!t.due?[t]:chain;
+  const due=dates.map(x=>x.due).filter(Boolean).sort((a,b)=>(a.length===10?a+'T23:59':a).localeCompare(b.length===10?b+'T23:59':b)),defer=dates.map(x=>x.defer).filter(Boolean).sort((a,b)=>(a.length===10?a+'T00:00':a).localeCompare(b.length===10?b+'T00:00':b));const tags=[];for(const x of [...chain].reverse()){for(const name of x.tags||[]){const tag=db.tags.find(x=>x.name===name),parent=tag&&db.tags.find(x=>x.id===tag.parent);if(parent?.exclusive){for(let i=tags.length-1;i>=0;i--){const old=db.tags.find(x=>x.name===tags[i]);if(old?.parent===parent.id)tags.splice(i,1);}}if(!tags.includes(name))tags.push(name);}}
+  return {due:due[0]||'',defer:defer.at(-1)||'',planned:dates.find(x=>x.planned)?.planned||'',flagged:chain.some(x=>x.flagged),tags,done:!!t.done||chain.some(x=>x!==t&&(x.done||x.status==='completed')),dropped:chain.some(x=>x.status==='dropped'),hold:chain.some(x=>x.status==='hold')};}
 function nowValue(date){return date.length===10?date+'T23:59':date.slice(0,16)}
 function deferred(value,date){return value&&(value.length===10?value>dateDay(date):value>nowValue(date))}
 export function available(db,t,date=localNow(),seen=new Set()){
   if(seen.has(t.id))return false;seen.add(t.id);const e=effective(db,t);if(e.done||e.dropped||e.hold||deferred(e.defer,date))return false;
+  if(t.unscheduled&&deferred(db.projects.find(p=>p.id===t.project)?.defer,date))return false;
   for(const name of e.tags){let tag=db.tags.find(x=>x.name===name);const ids=new Set();while(tag&&!ids.has(tag.id)){ids.add(tag.id);if(tag.status!=='active')return false;tag=db.tags.find(x=>x.id===tag.parent)}}
   const parent=db.tasks.find(x=>x.id===t.parent);if(parent&&!available(db,parent,date,seen))return false;const owner=parent||db.projects.find(p=>p.id===t.project);if(owner?.mode==='sequential'){const peers=db.tasks.filter(x=>(x.parent||'')===(t.parent||'')&&(x.project||'')===(t.project||''));const first=peers.find(x=>{const s=effective(db,x);return !s.done&&!s.dropped});if(first?.id!==t.id)return false}return true;
 }
