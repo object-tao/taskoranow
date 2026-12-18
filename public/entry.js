@@ -1,8 +1,12 @@
 const $ = selector => document.querySelector(selector);
 const mobile = location.hostname === 'app.taskoranow.com' ||
   (['127.0.0.1', 'localhost'].includes(location.hostname) && new URLSearchParams(location.search).has('mobile'));
-if (mobile) {
-  document.documentElement.classList.add('mobile');
+// iPadOS can request the desktop site. Use the device screen for the input
+// layout and the available window width for the number of visible panes.
+const tablet = /iPad/.test(navigator.userAgent) || ((navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches) &&
+  (navigator.platform === 'MacIntel' || Math.min(screen.width, screen.height) >= 600));
+if (tablet || mobile) {
+  document.documentElement.classList.add(tablet ? 'tablet' : 'mobile');
   document.querySelector('meta[name="viewport"]').content += ',viewport-fit=cover';
 }
 const form = $('#auth-form');

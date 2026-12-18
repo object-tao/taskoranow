@@ -68,20 +68,20 @@
   display:flex;align-items:flex-start;gap:0;min-height:74px;padding:14px 0;
   margin-left:min(calc(var(--depth)*12px),14%);border-bottom:1px solid var(--line);
 }
-.mobile .complete-target {display:grid;place-items:center;flex:none;width:44px;height:44px;margin:-9px 0 0 -9px;cursor:pointer}
-.mobile .task input[type=checkbox] {width:22px;height:22px;margin:0;border-color:var(--brand-secondary);border-width:1.6px}
-.mobile .task input:checked:after {font-size:14px;line-height:19px}
-.mobile .task .bulk-pick {margin:2px 12px 0 0!important}
-.mobile .task-body {display:block;min-width:0;flex:1}
-.mobile .task-title {font-size:17px;font-weight:550;line-height:1.5;padding:0;overflow-wrap:anywhere;color:var(--ink)}
-.mobile .task-meta {font-size:13px;gap:4px 7px;line-height:1.55;margin-top:4px;overflow-wrap:anywhere}
-.mobile .task-meta:empty {display:none}
-.mobile .task-meta .task-due {font-size:13px;white-space:normal}
-.mobile .task-tags {margin:6px 0 0;justify-content:start}
-.mobile .task-tags .tag {font-size:12px;padding:3px 8px}
-.mobile .task :is(.flag,.row-add) {height:44px;width:36px;display:grid;place-items:center;margin-top:-9px;opacity:1}
-.mobile .task .flag svg {width:19px;height:19px}
-.mobile .task .row-add {font-size:18px;margin-right:-8px;color:var(--muted)}
+:is(.mobile,.tablet) .complete-target {display:grid;place-items:center;flex:none;width:44px;height:44px;margin:-9px 0 0 -9px;cursor:pointer}
+:is(.mobile,.tablet) .task input[type=checkbox] {width:22px;height:22px;margin:0;border-color:var(--brand-secondary);border-width:1.6px}
+:is(.mobile,.tablet) .task input:checked:after {font-size:14px;line-height:19px}
+:is(.mobile,.tablet) .task .bulk-pick {margin:2px 12px 0 0!important}
+:is(.mobile,.tablet) .task-body {display:block;min-width:0;flex:1}
+:is(.mobile,.tablet) .task-title {font-size:17px;font-weight:550;line-height:1.5;padding:0;overflow-wrap:anywhere;color:var(--ink)}
+:is(.mobile,.tablet) .task-meta {font-size:13px;gap:4px 7px;line-height:1.55;margin-top:4px;overflow-wrap:anywhere}
+:is(.mobile,.tablet) .task-meta:empty {display:none}
+:is(.mobile,.tablet) .task-meta .task-due {font-size:13px;white-space:normal}
+:is(.mobile,.tablet) .task-tags {margin:6px 0 0;justify-content:start}
+:is(.mobile,.tablet) .task-tags .tag {font-size:12px;padding:3px 8px}
+:is(.mobile,.tablet) .task :is(.flag,.row-add) {height:44px;width:36px;display:grid;place-items:center;margin-top:-9px;opacity:1}
+:is(.mobile,.tablet) .task .flag svg {width:19px;height:19px}
+:is(.mobile,.tablet) .task .row-add {font-size:18px;margin-right:-8px;color:var(--muted)}
 .mobile .forecast-view {padding:0 16px 10px}
 .mobile .forecast-footer {gap:8px;flex-wrap:wrap}
 .mobile .forecast-footer button,.mobile .forecast-toolbar button {min-height:36px;font-size:13px}
@@ -112,73 +112,73 @@
 .mobile #phone-perspectives>button {font-size:16px;width:100%;min-height:46px}
 .mobile #editor.inspector-editor[open] {inset:auto 0 0;margin:auto;width:100%;max-width:var(--phone);height:calc(100dvh - var(--top) - 10px);max-height:none;overflow:hidden;border-radius:20px 20px 0 0;border:0}
 .mobile #edit-form {max-height:calc(100dvh - var(--top) - var(--safe) - 20px)}
-.mobile #fields {padding:14px 18px;min-height:0;grid-template-columns:minmax(0,1fr)}
-.mobile #fields .field {font-size:14px;min-width:0}
-.mobile #fields .field :is(input,textarea,select) {min-width:0;font-size:16px}
-.mobile #fields .field>span {font-size:13px}
-.mobile #fields .date-pair {display:grid;grid-template-columns:minmax(135px,1fr) 104px}
-.mobile #fields .date-pair input {width:100%;min-height:40px}
+:is(.mobile,.tablet) #fields {padding:14px 18px;min-height:0;grid-template-columns:minmax(0,1fr)}
+:is(.mobile,.tablet) #fields .field {font-size:14px;min-width:0}
+:is(.mobile,.tablet) #fields .field :is(input,textarea,select) {min-width:0;font-size:16px}
+:is(.mobile,.tablet) #fields .field>span {font-size:13px}
+:is(.mobile,.tablet) #fields .date-pair {display:grid;grid-template-columns:minmax(135px,1fr) 104px}
+:is(.mobile,.tablet) #fields .date-pair input {width:100%;min-height:40px}
 /* The body scrolls between the sheet header and the fixed actions. */
-.mobile .inspector-editor #edit-form {
+:is(.mobile,.tablet) .inspector-editor #edit-form {
   max-height:none;padding:0 env(safe-area-inset-right) var(--safe) env(safe-area-inset-left);
 }
-.mobile .inspector-editor .dialog-head h2 {font-size:16px;letter-spacing:0;color:var(--ink)}
-.mobile .inspector-editor .dialog-actions {padding:10px 18px}
-.mobile .inspector-editor .dialog-actions button {padding-inline:16px}
-.mobile .inspector-editor #fields {
+:is(.mobile,.tablet) .inspector-editor .dialog-head h2 {font-size:16px;letter-spacing:0;color:var(--ink)}
+:is(.mobile,.tablet) .inspector-editor .dialog-actions {padding:10px 18px}
+:is(.mobile,.tablet) .inspector-editor .dialog-actions button {padding-inline:16px}
+:is(.mobile,.tablet) .inspector-editor #fields {
   gap:12px;padding:18px;overscroll-behavior:contain;scroll-padding-block:14px;
 }
-.mobile .inspector-editor #fields .field {
+:is(.mobile,.tablet) .inspector-editor #fields .field {
   grid-template-columns:8em minmax(0,1fr);min-height:44px;gap:10px;
 }
-.mobile .inspector-editor #fields .field>span {font-size:14px;line-height:1.45;color:var(--muted)}
-.mobile .inspector-editor #fields .field :where(input:not([type=checkbox],[name=title]),select,textarea) {
+:is(.mobile,.tablet) .inspector-editor #fields .field>span {font-size:14px;line-height:1.45;color:var(--muted)}
+:is(.mobile,.tablet) .inspector-editor #fields .field :where(input:not([type=checkbox],[name=title]),select,textarea) {
   border:1px solid var(--line);border-radius:10px;background:var(--paper);
   min-height:44px;padding:8px 10px;color:var(--ink);
 }
-.mobile .inspector-editor #fields .field input.has-date {
+:is(.mobile,.tablet) .inspector-editor #fields .field input.has-date {
   color:var(--accent-ink);background:var(--accent-soft);border-color:var(--accent-line);
 }
-.mobile .inspector-editor #fields .field:has([name=title]) {margin:0;padding-bottom:12px}
-.mobile .inspector-editor #fields [name=title] {height:44px;line-height:1.4}
-.mobile .inspector-editor #fields .field:has([name=estimate]) {padding:0;border:0}
-.mobile .inspector-editor #fields .field:has([type=checkbox]) {
+:is(.mobile,.tablet) .inspector-editor #fields .field:has([name=title]) {margin:0;padding-bottom:12px}
+:is(.mobile,.tablet) .inspector-editor #fields [name=title] {height:44px;line-height:1.4}
+:is(.mobile,.tablet) .inspector-editor #fields .field:has([name=estimate]) {padding:0;border:0}
+:is(.mobile,.tablet) .inspector-editor #fields .field:has([type=checkbox]) {
   grid-template-columns:minmax(0,1fr) auto;
 }
-.mobile .inspector-editor #fields input[type=checkbox] {width:22px;height:22px;margin:0 2px 0 0}
-.mobile .inspector-editor #fields .field:has([name=note]) {
+:is(.mobile,.tablet) .inspector-editor #fields input[type=checkbox] {width:22px;height:22px;margin:0 2px 0 0}
+:is(.mobile,.tablet) .inspector-editor #fields .field:has([name=note]) {
   align-items:stretch;padding:14px 0;margin:0;gap:8px;
 }
-.mobile .inspector-editor #fields .field textarea {min-height:108px;line-height:1.5}
-.mobile .inspector-editor #fields .field.date-field {gap:4px;margin-bottom:0}
-.mobile .inspector-editor #fields .date-pair {
+:is(.mobile,.tablet) .inspector-editor #fields .field textarea {min-height:108px;line-height:1.5}
+:is(.mobile,.tablet) .inspector-editor #fields .field.date-field {gap:4px;margin-bottom:0}
+:is(.mobile,.tablet) .inspector-editor #fields .date-pair {
   grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:10px;
 }
-.mobile .inspector-editor #fields .date-pair input {height:44px;max-width:100%;padding-inline:6px}
-.mobile .date-slot {display:block;position:relative;min-width:0}
-.mobile .date-slot[data-empty]:not(:focus-within)::after {
+:is(.mobile,.tablet) .inspector-editor #fields .date-pair input {height:44px;max-width:100%;padding-inline:6px}
+:is(.mobile,.tablet) .date-slot {display:block;position:relative;min-width:0}
+:is(.mobile,.tablet) .date-slot[data-empty]:not(:focus-within)::after {
   content:attr(data-empty);position:absolute;inset:2px;display:grid;place-items:center;
   border-radius:9px;background:var(--paper);color:var(--faint);font-size:14px;pointer-events:none;
 }
-.mobile .inspector-editor #attachment-section {padding:8px 18px}
-.mobile .inspector-editor .attachment-heading,.mobile .inspector-editor #attachment-list {font-size:13px}
-.mobile .inspector-editor #attachment-list {max-height:min(100px,12dvh)}
+:is(.mobile,.tablet) .inspector-editor #attachment-section {padding:8px 18px}
+:is(.mobile,.tablet) .inspector-editor .attachment-heading,:is(.mobile,.tablet) .inspector-editor #attachment-list {font-size:13px}
+:is(.mobile,.tablet) .inspector-editor #attachment-list {max-height:min(100px,12dvh)}
 @media(max-width:360px) {
-  .mobile .inspector-editor #fields {padding:14px}
-  .mobile .inspector-editor #fields .date-pair {gap:6px}
-  .mobile .inspector-editor #fields .date-pair input {padding-inline:2px}
+  :is(.mobile,.tablet) .inspector-editor #fields {padding:14px}
+  :is(.mobile,.tablet) .inspector-editor #fields .date-pair {gap:6px}
+  :is(.mobile,.tablet) .inspector-editor #fields .date-pair input {padding-inline:2px}
 }
 @media(max-height:480px) {
-  .mobile .inspector-editor .dialog-head {min-height:44px;height:44px}
-  .mobile .inspector-editor .dialog-actions {padding-block:4px}
+  :is(.mobile,.tablet) .inspector-editor .dialog-head {min-height:44px;height:44px}
+  :is(.mobile,.tablet) .inspector-editor .dialog-actions {padding-block:4px}
 }
 
-.mobile .task-meta>span+span:before {content:none}
-.mobile .task-meta {column-gap:12px}
-.mobile .group-heading:has(button) {display:flex}
-.mobile .group-heading .tiny {font-size:13px;min-height:44px}
-.mobile .dialog-actions button,.mobile .dialog-head button {min-height:44px;font-size:15px}
-.mobile #close {font-size:24px;width:44px}
+:is(.mobile,.tablet) .task-meta>span+span:before {content:none}
+:is(.mobile,.tablet) .task-meta {column-gap:12px}
+:is(.mobile,.tablet) .group-heading:has(button) {display:flex}
+:is(.mobile,.tablet) .group-heading .tiny {font-size:13px;min-height:44px}
+:is(.mobile,.tablet) .dialog-actions button,:is(.mobile,.tablet) .dialog-head button {min-height:44px;font-size:15px}
+:is(.mobile,.tablet) #close {font-size:24px;width:44px}
 @media(max-width:388px) {
   .mobile .task-list {padding-inline:12px}
   .mobile .progress-card {margin-inline:14px;gap:8px}

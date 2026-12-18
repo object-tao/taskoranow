@@ -1,0 +1,161 @@
+/* Tablet workspace. The same three panes stay mounted as the window changes size. */
+.tablet {
+  --safe:env(safe-area-inset-bottom,0px);
+  --top:env(safe-area-inset-top,0px);
+  --gutter:20px;
+  -webkit-text-size-adjust:100%;
+}
+.tablet body {overflow:hidden;background:var(--canvas)}
+.tablet :is(button,label) {touch-action:manipulation}
+.tablet :is(input,select,textarea) {font-size:16px}
+.tablet .app-shell {
+  --nav:clamp(224px,22vw,292px);
+  --details:clamp(318px,30vw,396px);
+  display:grid;height:100dvh;min-height:0;
+  grid-template-columns:var(--nav) minmax(0,1fr) var(--details);
+  grid-template-rows:minmax(0,1fr);
+  padding:var(--top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+.tablet .app-shell:not([data-nav=docked]) {--nav:0px}
+.tablet .app-shell[data-details=hidden] {--details:0px}
+.tablet .app-shell:not([data-details=empty]) #inspector-empty,
+.tablet [data-nav=hidden] #sidebar {display:none}
+.tablet #sidebar,.tablet .task-panel,.tablet #inspector-empty,.tablet #editor.inspector-editor[open] {
+  height:100%;min-height:0;min-width:0;grid-row:1;
+}
+.tablet #sidebar {
+  grid-column:1;padding:18px 10px calc(10px + var(--safe));overscroll-behavior:contain;
+}
+.tablet .task-panel {
+  grid-column:2;overflow:auto;overscroll-behavior:contain;container-type:inline-size;
+  padding-bottom:var(--safe);background:var(--paper);
+}
+.tablet .task-panel>* {flex-shrink:0}
+.tablet #inspector-empty,.tablet #editor.inspector-editor[open] {
+  grid-column:3;position:static;width:100%;max-width:none;max-height:none;box-shadow:none;
+  border:0;border-left:1px solid var(--line);background:var(--canvas);overflow:hidden;
+}
+.tablet [data-details=empty] #inspector-empty {display:flex}
+.tablet #edit-heading:focus {outline:none}
+.tablet #inspector-empty .inspector-top {height:62px;font-size:15px;font-weight:600}
+.tablet #inspector-empty .inspector-footer {display:none}
+.tablet .inspector-placeholder h3 {font-size:19px}
+.tablet .inspector-placeholder p {font-size:13px;line-height:1.6}
+.tablet .inspector-editor #edit-form {padding:0 0 var(--safe)}
+.tablet .inspector-editor #fields {padding:16px 14px;gap:10px}
+.tablet .inspector-editor #fields .field {grid-template-columns:7.7em minmax(0,1fr);gap:6px}
+.tablet .inspector-editor #fields .field:has([type=checkbox]) {grid-template-columns:minmax(0,1fr) auto}
+.tablet .inspector-editor #fields .field>span {font-size:13px}
+.tablet .inspector-editor #fields .date-pair input {padding-inline:3px}
+.tablet .inspector-editor #fields .date-pair {gap:6px}
+.tablet .inspector-editor .dialog-head {height:62px;padding-inline:16px 8px}
+.tablet .inspector-editor .dialog-actions {padding:10px}
+.tablet .inspector-editor .dialog-actions button {padding-inline:12px}
+.tablet .schedule-heading {min-height:44px;margin-top:0}
+.tablet .schedule-toggle,.tablet .date-label button {min-height:36px;font-size:13px}
+.tablet .date-label {font-size:13px}
+.tablet .schedule-hint {font-size:12px}
+.tablet .tablet-control,.tablet #menu {
+  display:grid;place-items:center;flex:none;width:42px;height:42px;
+  color:var(--brand-secondary);border-radius:10px;margin:0;
+}
+.tablet .tablet-control svg {width:22px;height:22px}
+.tablet .tablet-control[aria-expanded=true] {color:var(--ink)}
+.tablet .tablet-control:active,.tablet .list-toolbar [aria-expanded=true] {background:var(--brand-soft)}
+.tablet #sidebar .sidebar-scroll {overscroll-behavior:contain}
+.tablet #sidebar .brand-row {padding-inline:6px;padding-bottom:16px}
+.tablet #sidebar .search-box {margin:0 2px 10px;min-height:42px}
+.tablet #sidebar .search-box input {font-size:16px;min-width:0}
+.tablet #sidebar :is(.nav-item,.folder-toggle,.folder-edit,.section-heading button) {min-height:44px;font-size:14px}
+.tablet #sidebar #nav {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+.tablet #nav .nav-item {gap:5px;padding:0 6px}
+.tablet #sidebar #nav .nav-label {font-size:13px}
+.tablet #nav .nav-icon svg {width:16px;height:16px}
+.tablet #nav .nav-count {font-size:11px}
+.tablet #sidebar #sync-status {display:none}
+.tablet #project-nav>.nav-item {padding-right:10px}
+.tablet #sidebar .nav-label {font-size:14px}
+.tablet #sidebar .nav-count {font-size:12px}
+.tablet #sidebar .section-heading {font-size:12px;margin-top:14px}
+.tablet #sidebar .folder-row {min-height:44px}
+.tablet #sidebar .profile {margin-top:6px}
+.tablet #sidebar .account-actions button {min-height:36px;font-size:13px}
+.tablet #sidebar .backup-actions button {min-height:32px;font-size:12px}
+.tablet [data-nav=drawer] #sidebar {
+  position:fixed;inset:0 auto 0 0;z-index:9;width:min(310px,88vw);height:100dvh;
+  visibility:hidden;transform:translateX(-100%);background:var(--sidebar);
+  padding-top:calc(16px + var(--top));padding-left:calc(10px + env(safe-area-inset-left));
+}
+.tablet [data-nav=drawer] #sidebar.open {visibility:visible;transform:none;box-shadow:8px 0 44px #1a275525}
+.tablet #workspace:has([data-nav=drawer] #sidebar.open) #nav-scrim {
+  display:block;position:fixed;inset:0;width:100%;height:100dvh;background:#1a27553d;z-index:8;
+}
+.tablet .task-header {padding:10px var(--gutter) 16px;gap:6px;align-items:flex-start}
+.tablet .header-title {flex:1}
+.tablet .eyebrow {display:flex;align-items:center;font-size:12px;gap:4px;letter-spacing:.02em;margin:0 0 8px -10px}
+.tablet .task-header h1 {font-size:30px;line-height:1.3;margin:0}
+.tablet .header-actions {gap:4px}
+.tablet #add {height:42px;border-radius:12px;font-size:14px;padding:0 13px;gap:4px}
+.tablet #undo {width:38px;height:42px;font-size:18px}
+.tablet :is(#undo:disabled,#eyebrow,.add-button kbd,.workspace-footer,.list-summary>span:last-child) {display:none}
+.tablet .progress-card {margin:0 var(--gutter) 10px;gap:12px;padding:14px 16px}
+.tablet .progress-number {font-size:20px}
+.tablet .progress-copy,.tablet .progress-percent {font-size:13px}
+.tablet .list-toolbar {padding:0 var(--gutter);gap:0;display:block}
+.tablet .list-toolbar>div {gap:18px}
+.tablet .list-toolbar button {font-size:14px;min-height:46px;padding:0}
+.tablet .list-toolbar .tablet-control {margin-left:auto;margin-right:-8px;min-height:38px;height:38px}
+.tablet .list-toolbar .filter-active:after {bottom:0}
+.tablet .task-panel:not(.show-options,.selecting) #tablet-list-actions,
+.tablet .task-panel:not(.show-options) #tools>select {display:none}
+.tablet #tablet-list-actions {flex-wrap:wrap;gap:0 16px}
+.tablet #tablet-list-actions button {font-size:13px}
+.tablet #capture {margin:14px var(--gutter) 0;padding:6px 7px 6px 12px}
+.tablet #capture input {font-size:16px}
+.tablet #capture button {min-height:36px;font-size:13px}
+.tablet #tools {padding:0 var(--gutter);gap:6px}
+.tablet #tools>* {min-height:38px;font-size:13px;margin-top:10px}
+.tablet .list-summary {padding:14px var(--gutter) 0;font-size:12px}
+.tablet .task-list {padding:6px var(--gutter) 36px}
+.tablet .group-heading {margin:14px 0 5px;font-size:13px;font-weight:600}
+.tablet .group-heading>button:first-child {font-size:15px;min-height:42px;overflow-wrap:anywhere}
+.tablet .task {
+  align-items:flex-start;min-height:72px;gap:0;padding:13px 9px;
+  margin-left:min(calc(var(--depth)*12px),15%);cursor:pointer;
+}
+.tablet .task.selected {background:var(--brand-soft);box-shadow:inset 3px 0 var(--brand-secondary)}
+.tablet .task.selected .tag {background:var(--paper)}
+.tablet .task .flag,.tablet .task .row-add {width:40px}
+.tablet .task-title {font-size:16px;font-weight:550;line-height:1.55}
+.tablet .task-meta {overflow-wrap:anywhere}
+.tablet .task .row-move {display:none}
+.tablet .forecast-view {padding:0 var(--gutter)}
+.tablet .forecast-footer {gap:10px;flex-wrap:wrap}
+.tablet .forecast-footer button,.tablet .forecast-toolbar button {min-height:40px;font-size:13px}
+.tablet .calendar-day {min-width:0;padding:5px;height:54px}
+.tablet .day-number {font-size:14px}
+.tablet .event-count {display:none}
+.tablet .completed-pages :is(button,select) {min-height:42px;font-size:14px}
+.tablet .completed-top {gap:10px}
+@container (max-width:460px) {
+  .tablet .task-panel>* {--gutter:14px}
+  .tablet .list-toolbar>div {gap:12px}
+  .tablet #date {font-size:11px}
+  .tablet .header-actions {gap:0}
+  .tablet #add {padding:0 9px}
+  .tablet .task-header h1 {font-size:27px}
+  .tablet .forecast-footer>span {width:100%}
+  .tablet .task .flag,.tablet .task .row-add {width:34px}
+}
+@media(max-width:959px) {
+  .tablet .app-shell {--details:clamp(310px,42vw,370px);--nav:clamp(232px,30vw,264px)}
+}
+@media(max-width:699px) {
+  .tablet #editor.inspector-editor[open] {
+    position:fixed;inset:var(--top) 0 0 0;z-index:7;height:calc(100dvh - var(--top));
+  }
+  .tablet .app-shell[data-details=editor] {--details:0px}
+  .tablet .task-panel {height:100%}
+  .tablet [data-details=editor] .task-panel {visibility:hidden}
+  .tablet #fields {grid-template-columns:minmax(0,1fr)}
+}
