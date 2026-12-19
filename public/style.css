@@ -171,3 +171,9 @@
   .completed-pages button,.completed-pages select {padding:4px 6px}
   .mobile .completed-pages :is(button,select) {padding:4px;font-size:13px}
 }
+.forecast-footer {gap:8px;flex-wrap:wrap}
+.forecast-footer>span {margin-right:auto}
+.forecast-footer button {font-size:12px;min-height:32px;white-space:nowrap}
+.forecast-footer button:where(:not(.forecast-overdue)) {color:var(--brand-secondary);border-color:var(--line)}
+.forecast-footer button[aria-pressed="true"] {color:white;background:var(--brand);border-color:var(--brand)}
+.mobile .forecast-footer>span {width:100%}

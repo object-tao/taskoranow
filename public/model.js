@@ -84,8 +84,19 @@ export function available(db,t,date=localNow(),seen=new Set()){
   const parent=db.tasks.find(x=>x.id===t.parent);if(parent&&!available(db,parent,date,seen))return false;const owner=parent||db.projects.find(p=>p.id===t.project);if(owner?.mode==='sequential'){const peers=db.tasks.filter(x=>(x.parent||'')===(t.parent||'')&&(x.project||'')===(t.project||''));const first=peers.find(x=>{const s=effective(db,x);return !s.done&&!s.dropped});if(first?.id!==t.id)return false}return true;
 }
 export function firstAvailable(db,t,date){if(!available(db,t,date)||children(db,t.id).some(x=>!effective(db,x).done&&!effective(db,x).dropped))return false;const p=db.projects.find(x=>x.id===t.project);if(p?.mode==='single')return true;return db.tasks.filter(x=>(x.parent||'')===(t.parent||'')&&(x.project||'')===(t.project||'')).find(x=>available(db,x,date))?.id===t.id;}
+// Keep date membership separate from completion so progress and history use the same scope.
+export function scheduledOn(e,date){
+  return dateDay(e.planned)===date || dateDay(e.due)===date;
+}
+export function matchesForecast(e,filter,today=day()){
+  if(!filter)return !!(e.planned||e.due||e.defer);
+  const overdue=!!e.due && dateDay(e.due)<today;
+  if(filter==='overdue')return overdue;
+  if(filter==='past')return overdue || (!!e.planned && dateDay(e.planned)<today);
+  return scheduledOn(e,filter) || dateDay(e.defer)===filter;
+}
 function isToday(e,date){
-  return !!(!e.done&&!e.dropped&&(e.planned&&dateDay(e.planned)<=date||e.due&&dateDay(e.due)<=date));
+  return !e.done && !e.dropped && scheduledOn(e,dateDay(date));
 }
 export function inToday(db,t,date=day()){return isToday(effective(db,t),date)}
 export function sidebarCounts(db,date=day()){
