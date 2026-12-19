@@ -2,15 +2,21 @@ import {complete, effective, normalize, validateDate} from '../public/model.js';
 
 // Only pending actions are cached on the watch. Never round-trip a reduced
 // document through /state: doing so could erase fields owned by other clients.
-export function watchRows(db) {
+export function watchRows(db,doneByDay=Object.create(null)) {
   const names = new Map(db.projects.map(p=>[p.id,p.name]));
   const rows = [];
   for (const t of db.tasks) {
     const e=effective(db,t);
-    if(e.done || e.dropped) continue;
+    if(e.dropped) continue;
+    if(e.done){
+      for(const key of new Set([e.planned.slice(0,10),e.due.slice(0,10)])){
+        if(key)doneByDay[key]=(doneByDay[key]||0)+1;
+      }
+      continue;
+    }
     rows.push({id:t.id, title:t.title, parent:t.parent || '', project:names.get(t.project) || '',
       note:t.note || '', estimate:t.estimate || 0, flagged:!!e.flagged,
-      plan:e.planned, due:e.due, start:e.defer, ownPlan:t.planned || ''});
+      plan:e.planned, due:e.due, start:e.defer, detached:!!t.unscheduled, ownPlan:t.planned || ''});
   }
   return rows;
 }
@@ -71,7 +77,8 @@ export async function handleWatch(request,env,owner,json,limit) {
         if(!(await statement.run()).meta.changes)continue;
       }
     }
-    return json({owner,rows:watchRows(db),conflict:result==='conflict'});
+    const doneByDay=Object.create(null);
+    return json({owner,rows:watchRows(db,doneByDay),doneByDay,conflict:result==='conflict'});
   }
   return json({error:'云端忙，请稍后重试'},409);
 }

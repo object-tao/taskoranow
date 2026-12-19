@@ -25,6 +25,8 @@ import WidgetKit
                 WatchItem(id:"2",title:"准备会议资料",project:"工作",plan:today),
                 WatchItem(id:"3",title:"预约羽毛球场",due:past),
                 WatchItem(id:"4",title:"整理读书笔记",plan:past)]
+            cache.lastSync=Date()
+            cache.doneByDay=[today:1]
             status="示例"
             return
         }
@@ -138,6 +140,7 @@ import WidgetKit
                 guard reply.owner==ticket.owner else { throw RemoteError.expired }
                 var next=cache
                 next.synced=reply.rows
+                next.doneByDay=reply.doneByDay
                 next.lastSync=Date()
                 if let command,next.queue.first?.token==command.token {
                     next.queue.removeFirst()

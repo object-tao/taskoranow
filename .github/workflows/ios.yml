@@ -65,6 +65,10 @@ jobs:
           sleep 7
           xcrun simctl io "$id" screenshot build/Watch.png
           xcrun simctl shutdown "$id"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Watch-preview
+          path: ios/build/Watch.png
       - name: Run iPhone tests
         run: |
           set -o pipefail

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['ios/TaskoraNow/Network.swift','ios/Shared/**','ios/Watch/WatchModel.swift','server/**','tests/apple-sync.swift','.github/workflows/apple-sync.yml']
+    paths: ['ios/TaskoraNow/Snapshot.swift','ios/Shared/**','ios/Watch/WatchModel.swift','server/**','tests/apple-sync.swift','.github/workflows/apple-sync.yml']
 permissions:
   contents: read
 jobs:

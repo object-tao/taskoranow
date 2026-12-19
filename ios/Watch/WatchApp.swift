@@ -53,9 +53,20 @@ private struct WatchHome: View {
         let today=rows.filter{$0.today(key)}, past=rows.filter{$0.past(key)}
         List {
             Section {
-                if today.isEmpty { Label("今日已清空",systemImage:"checkmark.circle").foregroundStyle(.mint) }
+                if store.cache.lastSync==nil && today.isEmpty {
+                    Button(store.status) { Task { await store.sync() } }
+                } else if today.isEmpty { Label("今日已清空",systemImage:"checkmark.circle").foregroundStyle(.mint) }
                 WatchRows(rows:today)
-            } header: { Text("今日 · \(today.count)").foregroundStyle(.cyan) }
+            } header: {
+                let done=store.cache.completed(key)
+                VStack(alignment:.leading,spacing:3) {
+                    Text("今日 · 剩余 \(today.count)").foregroundStyle(.cyan)
+                    if done+today.count>0 {
+                        ProgressView(value:Double(done),total:Double(done+today.count)).tint(.cyan)
+                            .accessibilityLabel("今日完成 \(done) 项")
+                    }
+                }
+            }
             Section {
                 if past.isEmpty { Text("没有遗留事项").foregroundStyle(.secondary) }
                 WatchRows(rows:past)
@@ -163,7 +174,7 @@ private struct WatchDetail: View {
                     if !row.plan.isEmpty { Text("计划 "+Dates.short(row.plan)) }
                     if !row.start.isEmpty { Text("推迟至 "+Dates.short(row.start)) }
                     if !row.due.isEmpty { Text("截止 "+Dates.short(row.due)).foregroundStyle(Dates.overdue(row.due) ? Color.pink : Color.primary) }
-                    if row.estimate>0 { Text("\(Int(row.estimate)) 分钟") }
+                    if row.estimate>0 { Text(row.estimate.formatted()+" 分钟") }
                     if !row.note.isEmpty { Text(row.note).foregroundStyle(.secondary) }
                     Button("完成事项") { apply("complete",row) }.tint(.green)
                     Button("计划今天") { apply("plan",row) }

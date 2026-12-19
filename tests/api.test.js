@@ -128,6 +128,7 @@ test('Watch 读取当前账号待办、离线回放和重复任务幂等，保�
     reply=await (await send(finish)).json();
     assert.equal(reply.rows.length,1);
     assert.equal(reply.rows[0].plan,'2026-12-20');
+    assert.equal(reply.doneByDay[plan.date],1);
     assert.equal(reply.rows[0].note,'网页端修改');
   }
   const saved=await (await request(env,'/api/state',{headers})).json();

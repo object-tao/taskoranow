@@ -11,6 +11,7 @@ struct WatchItem: Codable, Identifiable {
     var plan = ""
     var due = ""
     var start = ""
+    var detached = false
     var ownPlan = ""
 
     func today(_ day: String) -> Bool {
@@ -49,10 +50,11 @@ struct WatchCommand: Codable, Identifiable {
             if let index=rows.firstIndex(where:{$0.id==id}) {
                 rows[index].plan=date
                 rows[index].ownPlan=date
+                rows[index].detached=false
                 var changed: Set<String> = [id]
                 while true {
                     let n=changed.count
-                    for i in rows.indices where rows[i].ownPlan.isEmpty && changed.contains(rows[i].parent) {
+                    for i in rows.indices where !rows[i].detached && rows[i].ownPlan.isEmpty && changed.contains(rows[i].parent) {
                         rows[i].plan=date
                         changed.insert(rows[i].id)
                     }
@@ -76,6 +78,19 @@ struct WatchCache: Codable {
     var synced: [WatchItem] = []
     var queue: [WatchCommand] = []
     var lastSync: Date?
+    var doneByDay: [String:Int] = [:]
+    func completed(_ day:String) -> Int {
+        var result=doneByDay[day,default:0]
+        if !queue.isEmpty {
+            var list=synced
+            for command in queue {
+                let before=list.filter{$0.today(day)}.count
+                command.apply(to:&list)
+                if command.op=="complete" { result += before-list.filter{$0.today(day)}.count }
+            }
+        }
+        return result
+    }
     var rows: [WatchItem] {
         var list=synced
         for command in queue { command.apply(to:&list) }
@@ -96,4 +111,5 @@ struct WatchReply: Decodable {
     let owner: String
     let rows: [WatchItem]
     let conflict: Bool
+    let doneByDay: [String:Int]
 }
