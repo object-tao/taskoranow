@@ -101,10 +101,11 @@ function isToday(e,date){
 export function inToday(db,t,date=day()){return isToday(effective(db,t),date)}
 export function sidebarCounts(db,date=day()){
   const projects=new Map(db.projects.map(p=>[p.id,0]));
-  let today=0;
+  let today=0,past=0;
   for(const task of db.tasks){
     const state=effective(db,task);
     if(isToday(state,date))today++;
+    if(!state.done&&!state.dropped&&matchesForecast(state,'past',dateDay(date)))past++;
     if(task.project&&!state.done&&!state.dropped)
       projects.set(task.project,projects.get(task.project)+1);
   }
@@ -114,7 +115,7 @@ export function sidebarCounts(db,date=day()){
     for(let id=project.folder;id;id=parents.get(id))
       folders.set(id,folders.get(id)+projects.get(project.id));
   }
-  return {projects,folders,today};
+  return {projects,folders,today,past};
 }
 export function shift(date,n,unit){const time=date.slice(10);const d=new Date(dateDay(date)+'T12:00:00');if(unit==='month'){const original=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+n);d.setDate(Math.min(original,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()))}else if(unit==='weekday'){let left=n;while(left>0){d.setDate(d.getDate()+1);if(d.getDay()!==0&&d.getDay()!==6)left--;}}else d.setDate(d.getDate()+n*(unit==='week'?7:1));return day(d)+time;}
 function advanceItem(item,rule,date){const copy=structuredClone(item);copy.done=false;copy.completed='';copy.status='active';delete copy.repeatNext;for(const field of ['due','defer','planned'])if(item[field])copy[field]=shift(rule.from==='completion'?date+item[field].slice(10):item[field],rule.interval,rule.unit);if(!copy.due&&!copy.defer&&!copy.planned)copy.planned=shift(date,rule.interval,rule.unit);return copy;}

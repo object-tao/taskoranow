@@ -1,4 +1,5 @@
 const paths={
+ "history": '<path d="M3 4v5h5M3.6 9a9 9 0 1 1 .2 6.5M12 7v5l3 2"/>',
  "panelLeft": '<rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M9 4v16M5.5 8h.5m-.5 4h.5"/>',
  "panelRight": '<rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M15 4v16M18 8h.5m-.5 4h.5"/>',
  "menu": '<path d="M3 6h18M3 12h18M3 18h18"/>',

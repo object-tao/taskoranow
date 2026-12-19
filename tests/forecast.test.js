@@ -19,6 +19,9 @@ test('跨日只保留当日计划或截止的待办，进度可统计已完成�
   assert.deepEqual(ids(db,t=>inToday(db,t,yesterday)),['plan','late','mixed','inherited','pastBoth']);
   assert.deepEqual(ids(db,t=>inToday(db,t,today)),['both','mixed']);
   assert.equal(sidebarCounts(db,today).today,2);
+  assert.equal(sidebarCounts(db,yesterday).past,0);
+  assert.equal(sidebarCounts(db,today).past,5);
+  assert.equal(sidebarCounts(db,tomorrow).past,6);
   assert.equal(sidebarCounts(db,tomorrow).today,1);
   assert.equal(scheduledOn(effective(db,db.tasks.find(t=>t.id==='done')),today),true);
   assert.deepEqual(db,original);
@@ -40,4 +43,7 @@ test('过去包含继承的计划和逾期，推迟日期只在相应日历日�
   assert.deepEqual(filter('past'),['late','mixed','inherited','pastBoth']);
   assert.deepEqual(filter('overdue'),['late','pastBoth']);
   assert.equal(sidebarCounts(db,today).today,4);
+  assert.equal(sidebarCounts(db,today).past,4);
+  db.tasks.find(t=>t.id==='late').done=true;
+  assert.equal(sidebarCounts(db,today).past,3);
 });
