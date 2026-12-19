@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {normalize, effective, inToday, sidebarCounts, scheduledOn, matchesForecast} from '../public/model.js';
+import {normalize, effective, inToday, sidebarCounts, scheduledOn, matchesForecast, matches, isOverdue} from '../public/model.js';
 
 const yesterday='2026-12-18',today='2026-12-19',tomorrow='2026-12-20';
 const fixture=()=>normalize({schemaVersion:3,projects:[{id:'p',name:'项目',planned:yesterday}],
@@ -46,4 +46,33 @@ test('过去包含继承的计划和逾期，推迟日期只在相应日历日�
   assert.equal(sidebarCounts(db,today).past,4);
   db.tasks.find(t=>t.id==='late').done=true;
   assert.equal(sidebarCounts(db,today).past,3);
+});
+
+test('到点才标为逾期，全天截止持续到当天结束，缺少截止日期时不会误报',()=>{
+  const now=today+'T15:30';
+  assert.equal(isOverdue('',now),false);
+  assert.equal(isOverdue(undefined,now),false);
+  assert.equal(isOverdue(yesterday,now),true);
+  assert.equal(isOverdue(today,today+'T23:59'),false);
+  assert.equal(isOverdue(today,tomorrow+'T00:00'),true);
+  assert.equal(isOverdue(now,today+'T15:29'),false);
+  assert.equal(isOverdue(now,now),true);
+  assert.equal(isOverdue(now,today+'T15:31'),true);
+});
+
+test('继承的当天截止时间在预测和透视中同步逾期，「过去」仍按日期筛选',()=>{
+  const db=fixture();
+  db.projects[0].planned='';
+  db.projects[0].due=today+'T09:30';
+  const task=db.tasks.find(t=>t.id==='inherited');
+  task.due=tomorrow;
+  const e=effective(db,task);
+  for(const [time,late] of [['09:29',false],['09:30',true],['10:00',true]]){
+    const now=today+'T'+time;
+    assert.equal(matchesForecast(e,'overdue',now),late);
+    assert.equal(matches(db,task,{due:'overdue'},now),late);
+    assert.equal(matchesForecast(e,'past',now),false);
+    assert.equal(inToday(db,task,now),true);
+  }
+  assert.equal(matchesForecast(e,'past',tomorrow),true);
 });
