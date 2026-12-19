@@ -63,6 +63,7 @@ struct Perspectives: View {
     var body: some View {
         List {
             Section {
+                link("过去","clock.arrow.circlepath",.past,.slateBlue)
                 link("已标记","flag.fill",.flagged,.signal)
                 link("可执行","checklist",.available,.brand)
                 link("已完成","checkmark.circle",.done,.secondary)

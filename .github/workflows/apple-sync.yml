@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['ios/TaskoraNow/Network.swift','server/**','tests/apple-sync.swift','.github/workflows/apple-sync.yml']
+    paths: ['ios/TaskoraNow/Network.swift','ios/Shared/**','ios/Watch/WatchModel.swift','server/**','tests/apple-sync.swift','.github/workflows/apple-sync.yml']
 permissions:
   contents: read
 jobs:
@@ -20,8 +20,8 @@ jobs:
       - name: Exercise the app network client with an isolated account
         run: |
           mkdir -p work
-          sed 's|https://taskoranow.com|http://127.0.0.1:4173|' ios/TaskoraNow/Network.swift > work/Network.swift
-          swiftc ios/TaskoraNow/Engine.swift work/Network.swift tests/apple-sync.swift -o work/sync
+          sed 's|https://taskoranow.com|http://127.0.0.1:4173|' ios/Shared/Network.swift > work/Network.swift
+          swiftc ios/Shared/Clock.swift ios/Watch/WatchModel.swift work/Network.swift tests/apple-sync.swift -o work/sync
           node scripts/dev.js > work/dev.log 2>&1 &
           server=$!
           trap 'kill "$server"' EXIT

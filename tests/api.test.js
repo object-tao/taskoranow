@@ -94,3 +94,45 @@ test('主站和手机站分别登录，共用项目与任务，拒绝跨站写�
     assert.equal(desktopState.revision,2);
   } finally { sql.close(); }
 });
+
+test('Watch 读取当前账号待办、离线回放和重复任务幂等，保留网页修改',async()=>{
+ const {sql,env}=await fixture();
+ try{
+  const a=await register(env,'watch@example.test'),owner=a.user.id;
+  const headers={cookie:a.cookie,'x-workspace-owner':owner};
+  const send=(command,h=headers)=>request(env,'/api/watch',{method:command?'POST':'GET',headers:h,body:command?JSON.stringify(command):undefined});
+  assert.equal((await send(null,{})).status,401);
+  assert.equal((await send(null,{...headers,'x-workspace-owner':'wrong'})).status,403);
+  const add={op:'add',id:crypto.randomUUID(),title:'听写记录'};
+  let reply=await (await send(add)).json();
+  assert.equal(reply.rows[0].plan,'');
+  assert.equal((await (await send(add)).json()).rows.length,1);
+  const data=state('日常');
+  data.tasks[0].repeat={unit:'day',interval:1,from:'schedule'};
+  data.tasks[0].planned='2026-12-18';
+  data.tasks[0].note='网页端修改';
+  data.tasks[0].project='p';
+  data.projects.push({id:'p',name:'办公',due:'2026-12-20',flagged:true});
+  data.tasks.push({id:'drop',title:'放弃',status:'dropped'},{id:'done',title:'完成',done:true});
+  assert.equal((await request(env,'/api/state',{method:'PUT',headers,body:JSON.stringify({owner,revision:1,data})})).status,200);
+  reply=await (await send()).json();
+  assert.equal(reply.rows.length,1);
+  assert.equal(reply.rows[0].due,'2026-12-20');
+  assert.equal(reply.rows[0].flagged,true);
+  const plan={op:'plan',id:'a',date:'2026-12-19',title:'日常',previous:''};
+  assert.equal((await (await send(plan)).json()).conflict,true);
+  assert.equal((await send({...plan,date:'bad'})).status,400);
+  assert.equal((await (await send({...plan,previous:'2026-12-18'})).json()).rows[0].plan,plan.date);
+  const finish={...plan,op:'complete'};
+  for(let i=0;i<2;i++){
+    reply=await (await send(finish)).json();
+    assert.equal(reply.rows.length,1);
+    assert.equal(reply.rows[0].plan,'2026-12-20');
+    assert.equal(reply.rows[0].note,'网页端修改');
+  }
+  const saved=await (await request(env,'/api/state',{headers})).json();
+  assert.equal(saved.revision,4);
+  assert.equal(saved.data.tasks.length,4);
+  assert.equal(saved.data.tasks[0].done,true);
+ }finally{sql.close()}
+});

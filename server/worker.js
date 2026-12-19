@@ -1,3 +1,4 @@
+import {handleWatch} from './watch.js';
 import {createAuth} from './auth.js';
 import {normalize} from '../public/model.js';
 const MAX_STATE=1_000_000, MAX_FILE=1_000_000;
@@ -16,6 +17,7 @@ export async function handleAPI(request,env){
  const auth=createAuth(env,url.origin);
  if(path.startsWith('/api/auth/'))return auth.handler(request);
  const session=await auth.api.getSession({headers:request.headers});if(!session)return json({error:'请先登录'},401);const owner=session.user.id;if(request.headers.get('x-workspace-owner')&&request.headers.get('x-workspace-owner')!==owner)return json({error:'账户已切换，请刷新页面'},403);
+ if(path==='/api/watch')return handleWatch(request,env,owner,json,MAX_STATE);
  if(path==='/api/state'){
   if(request.method==='GET'){const row=await env.DB.prepare('SELECT revision,data,updated_at FROM workspace WHERE owner=?').bind(owner).first();return json(row?{owner,revision:row.revision,data:JSON.parse(row.data),updatedAt:row.updated_at}:{owner,revision:0,data:empty()});}
   if(request.method==='PUT'){

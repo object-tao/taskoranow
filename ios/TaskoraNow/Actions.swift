@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Scope: Equatable {
-    case today, inbox, forecast, flagged, available, done, project(String), tag(String), custom(String)
+    case today, past, inbox, forecast, flagged, available, done, project(String), tag(String), custom(String)
     func rows(_ board:Board, date:String) -> [ActionItem] {
         switch self {
         case .tag(let id),.custom(let id):
@@ -16,6 +16,7 @@ enum Scope: Equatable {
             guard row.remaining else { return false }
             switch self {
             case .today: return row.today
+            case .past: return [row.plan,row.deadline].contains { !$0.isEmpty && String($0.prefix(10)) < Dates.key() }
             case .inbox: return row.project.isEmpty
             case .forecast: return row.dates.contains(date)
             case .flagged: return row.flagged
@@ -46,7 +47,7 @@ struct ActionList: View {
     var body: some View {
         let all = scope.rows(store.board,date:key)
         let rows = availableOnly ? all.filter(\.available) : all
-        let late = scope == .today ? rows.filter { !$0.deadline.isEmpty && String($0.deadline.prefix(10)) < Dates.key() } : []
+        let late = scope == .today ? rows.filter { $0.isLate } : []
         let lateIDs = Set(late.map(\.id))
         let other = rows.filter { !lateIDs.contains($0.id) }
         List {
@@ -81,7 +82,7 @@ struct ActionList: View {
         .refreshable { await store.sync() }
         .safeAreaInset(edge:.bottom) { Color.clear.frame(height:56).allowsHitTesting(false) }
         .overlay(alignment:.bottomTrailing) {
-            if scope != .done {
+            if scope != .done && scope != .past {
                 AddButton { store.editor = .newTask(project:project?.id ?? "",planned:planned) }
             }
         }
@@ -205,6 +206,11 @@ struct FilterBar: View {
     }
 }
 
+extension ActionItem {
+    var isLate: Bool { remaining && Dates.overdue(deadline) }
+    var missedPlan: Bool { remaining && !isLate && !plan.isEmpty && String(plan.prefix(10)) < Dates.key() }
+}
+
 struct TaskRow: View {
     @EnvironmentObject var store: Workspace
     let item: ActionItem
@@ -216,6 +222,7 @@ struct TaskRow: View {
     }
     private var checkColor:Color {
         if item.done { return .brand }
+        if item.isLate { return .signal }
         return .slateBlue
     }
     var body: some View {
@@ -244,15 +251,18 @@ struct TaskRow: View {
                                 .accessibilityLabel(item.labels.joined(separator:"，"))
                         }
                     }.font(.caption).foregroundStyle(Color.muted)
+                    if item.missedPlan {
+                        Text("计划已过 · " + Dates.short(item.plan)).font(.caption.bold()).foregroundStyle(.orange)
+                    }
                     if !item.deadline.isEmpty {
-                        Text("截止 " + Dates.short(item.deadline)).font(.caption)
-                            .foregroundStyle(String(item.deadline.prefix(10)) < Dates.key() ? Color.signal : Color.muted)
-                    } else if !item.plan.isEmpty {
+                        Text((item.isLate ? "已逾期 · " : "截止 ") + Dates.short(item.deadline)).font(.caption)
+                            .foregroundStyle(item.isLate ? Color.signal : Color.muted)
+                    } else if !item.plan.isEmpty && !item.missedPlan {
                         Text("计划 " + Dates.short(item.plan)).font(.caption).foregroundStyle(Color.muted)
                     }
                 }.padding(.vertical,7).contentShape(Rectangle())
             }
-        }.listRowBackground(Color.sheetPaper).listRowSeparatorTint(Color.rule)
+        }.listRowBackground(item.isLate ? Color.blush : Color.sheetPaper).listRowSeparatorTint(Color.rule)
         .buttonStyle(.plain).padding(.leading,showDepth ? CGFloat(min(item.depth,4)*12) : 0)
         .swipeActions(edge:.leading) {
             Button(item.marked ? "取消标记" : "标记",systemImage:"flag"){store.perform("flag",item)}.tint(Color.signal)

@@ -30,20 +30,41 @@ jobs:
       - name: Bundle the ready-to-open Mac project
         run: |
           mkdir -p build/TaskoraNow-iPhone
-          cp -R TaskoraNow.xcodeproj TaskoraNow Tests README.md build/TaskoraNow-iPhone/
+          cp -R TaskoraNow.xcodeproj TaskoraNow Shared Watch Complication Tests README.md build/TaskoraNow-iPhone/
           cd build && ditto -c -k --keepParent TaskoraNow-iPhone TaskoraNow-Xcode.zip
       - uses: actions/upload-artifact@v4
         with:
           name: TaskoraNow-Xcode
           path: ios/build/TaskoraNow-Xcode.zip
+      - name: Build watchOS device and complication
+        run: |
+          set -o pipefail
+          xcodebuild -scheme TaskoraWatch -configuration Release -destination 'generic/platform=watchOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tee watch.log | tail -12
+          test -d build/Build/Products/Release-watchos/TaskoraWatch.app/PlugIns/TodayCount.appex
       - name: Build for iPhone
         timeout-minutes: 12
         run: |
           set -o pipefail
           xcodebuild -scheme TaskoraNow -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tee build.log | tail -15
+          find build/Build/Products/Release-iphoneos/TaskoraNow.app -name TaskoraWatch.app | grep TaskoraWatch
           mkdir -p build/Payload
           cp -R build/Build/Products/Release-iphoneos/TaskoraNow.app build/Payload/
           cd build && ditto -c -k --keepParent Payload TaskoraNow-unsigned.ipa
+      - name: Run watchOS Simulator
+        run: |
+          set -o pipefail
+          id=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; watches=[d for k,v in reversed(list(json.load(sys.stdin)["devices"].items())) if "watchOS" in k for d in v if "Apple Watch" in d["name"]]; print(next((d["udid"] for d in watches if "Series 11" in d["name"]),watches[0]["udid"] if watches else ""))')
+          if [ -z "$id" ]; then
+            xcodebuild -downloadPlatform watchOS
+            id=$(xcrun simctl list devices available -j | python3 -c 'import sys,json; print(next(d["udid"] for k,v in reversed(list(json.load(sys.stdin)["devices"].items())) if "watchOS" in k for d in v if "Apple Watch" in d["name"]))')
+          fi
+          xcodebuild -scheme TaskoraWatch -destination "platform=watchOS Simulator,id=$id" -derivedDataPath build build | tee watch-sim.log | tail -10
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" build/Build/Products/Debug-watchsimulator/TaskoraWatch.app
+          xcrun simctl launch "$id" com.taskoranow.ios.watchkitapp --preview
+          sleep 7
+          xcrun simctl io "$id" screenshot build/Watch.png
+          xcrun simctl shutdown "$id"
       - name: Run iPhone tests
         run: |
           set -o pipefail
